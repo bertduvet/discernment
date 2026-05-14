@@ -1,0 +1,3524 @@
+<!--
+  CONTENT CREATURES — FOUNDERS' DISCERNMENT SESSION
+  Single-file HTML artifact. Vanilla JS. Persistent storage via window.storage.
+  Three roles: coach, brett, cailie. Selected at entry, kept in memory.
+  Cross-user sync via 2-second polling of shared window.storage keys.
+-->
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500;9..144,600;9..144,700&family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap');
+
+  :root {
+    --ink: #1a1814;
+    --ink-2: #221f1a;
+    --surface: #2a2620;
+    --surface-2: #34302a;
+    --line: #3d3830;
+    --line-strong: #5a5247;
+    --text: #f0ebe0;
+    --text-2: #b5ad9e;
+    --text-3: #7a7264;
+    --accent: #d97842;
+    --accent-deep: #a8501e;
+    --accent-glow: rgba(217, 120, 66, 0.15);
+    --warn: #e5564f;
+    --warn-bg: rgba(229, 86, 79, 0.08);
+    --ok: #88a847;
+    --ok-bg: rgba(136, 168, 71, 0.08);
+    --display: 'Fraunces', Georgia, serif;
+    --body: 'Geist', -apple-system, system-ui, sans-serif;
+    --mono: 'Geist Mono', ui-monospace, monospace;
+    --radius: 4px;
+    --radius-lg: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--ink);
+    color: var(--text);
+    font-family: var(--body);
+    font-size: 15px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 48px 32px 96px;
+  }
+
+  .container.wide { max-width: 1400px; }
+
+  h1, h2, h3, h4 {
+    font-family: var(--display);
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  h1 { font-size: clamp(40px, 5vw, 64px); line-height: 1.05; font-weight: 300; }
+  h2 { font-size: clamp(28px, 3vw, 38px); line-height: 1.15; margin-bottom: 8px; }
+  h3 { font-size: 22px; line-height: 1.3; margin-bottom: 6px; font-weight: 500; }
+  h4 { font-size: 17px; line-height: 1.4; font-family: var(--body); font-weight: 500; letter-spacing: 0; }
+
+  p { color: var(--text-2); margin-bottom: 12px; }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--accent);
+    margin-bottom: 16px;
+    display: inline-block;
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--line);
+    margin: 32px 0;
+  }
+
+  /* ENTRY SCREEN */
+  .entry {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    padding: 32px;
+    text-align: left;
+  }
+
+  .entry-inner { max-width: 720px; width: 100%; }
+
+  .entry h1 { margin-bottom: 12px; }
+  .entry .meta { color: var(--text-3); font-family: var(--mono); font-size: 12px; letter-spacing: 0.1em; margin-bottom: 64px; text-transform: uppercase; }
+
+  .role-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-top: 32px;
+  }
+
+  @media (max-width: 720px) {
+    .role-grid { grid-template-columns: 1fr; }
+  }
+
+  .role-btn {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 32px 24px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: var(--body);
+    color: var(--text);
+  }
+
+  .role-btn:hover {
+    border-color: var(--accent);
+    background: var(--surface-2);
+    transform: translateY(-2px);
+  }
+
+  .role-btn .role-name {
+    font-family: var(--display);
+    font-size: 24px;
+    font-weight: 400;
+    margin-bottom: 4px;
+  }
+
+  .role-btn .role-desc {
+    color: var(--text-3);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  /* BUTTONS */
+  .btn {
+    background: var(--accent);
+    color: var(--ink);
+    border: none;
+    padding: 12px 24px;
+    font-family: var(--body);
+    font-weight: 500;
+    font-size: 14px;
+    letter-spacing: 0.02em;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .btn:hover { background: #e88955; }
+  .btn:disabled { background: var(--line); color: var(--text-3); cursor: not-allowed; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--line-strong);
+  }
+  .btn-ghost:hover { background: var(--surface); border-color: var(--text-2); }
+
+  .btn-warn {
+    background: var(--warn);
+    color: white;
+  }
+  .btn-warn:hover { background: #ef6b65; }
+
+  .btn-sm { padding: 8px 16px; font-size: 12px; }
+
+  /* HEADER */
+  .session-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 32px;
+    border-bottom: 1px solid var(--line);
+    background: var(--ink-2);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .session-header .brand {
+    font-family: var(--display);
+    font-size: 18px;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+
+  .session-header .brand .sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--text-3);
+    display: block;
+    margin-top: 2px;
+  }
+
+  .session-header .right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .role-pill {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 6px 12px;
+    border-radius: 100px;
+    color: var(--text);
+  }
+
+  .role-pill.coach { border-color: var(--accent); color: var(--accent); }
+
+  .storage-pill {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 6px 12px;
+    border-radius: 100px;
+    font-size: 11px;
+    font-family: var(--mono);
+    letter-spacing: 0.05em;
+  }
+  .storage-pill.ok { border-color: var(--ok); color: var(--ok); }
+  .storage-pill.warn { border-color: var(--accent); color: var(--accent); }
+  .storage-pill.fail { border-color: var(--warn); color: var(--warn); }
+
+  /* PREWORK */
+  .prework-intro {
+    background: var(--surface);
+    border-left: 3px solid var(--accent);
+    padding: 24px 32px;
+    margin-bottom: 48px;
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  }
+
+  .prework-intro h3 { margin-bottom: 12px; }
+  .prework-intro p { color: var(--text-2); margin-bottom: 8px; }
+  .prework-intro p:last-child { margin-bottom: 0; }
+
+  .section {
+    margin-bottom: 56px;
+    padding-bottom: 24px;
+  }
+
+  .section-header {
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 16px;
+    margin-bottom: 32px;
+  }
+
+  .section-header .eyebrow { margin-bottom: 4px; }
+
+  .question {
+    margin-bottom: 36px;
+  }
+
+  .question-label {
+    font-family: var(--body);
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 6px;
+    font-size: 15px;
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  .question-label .qnum {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    letter-spacing: 0.05em;
+    flex-shrink: 0;
+  }
+
+  .question-help {
+    font-size: 13px;
+    color: var(--text-3);
+    margin-bottom: 12px;
+    margin-left: 36px;
+    font-style: italic;
+  }
+
+  textarea, input[type="text"], input[type="number"] {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    color: var(--text);
+    padding: 12px 14px;
+    font-family: var(--body);
+    font-size: 14px;
+    line-height: 1.6;
+    margin-left: 0;
+    transition: border-color 0.15s ease;
+    resize: vertical;
+  }
+
+  textarea { min-height: 90px; }
+  textarea.tall { min-height: 140px; }
+  textarea.short { min-height: 60px; }
+
+  textarea:focus, input:focus {
+    outline: none;
+    border-color: var(--accent);
+    background: var(--surface-2);
+  }
+
+  .save-indicator {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-3);
+    margin-top: 4px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    height: 14px;
+  }
+
+  .save-indicator.saved { color: var(--ok); }
+
+  .submit-bar {
+    position: sticky;
+    bottom: 0;
+    background: var(--ink-2);
+    border-top: 1px solid var(--line);
+    padding: 20px 32px;
+    margin: 48px -32px -96px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+    z-index: 50;
+  }
+
+  .submit-bar .progress {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--text-3);
+    letter-spacing: 0.05em;
+  }
+
+  .submit-bar .progress .completed { color: var(--text); }
+
+  /* COACH DASHBOARD */
+  .coach-grid {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 32px;
+  }
+
+  @media (max-width: 980px) {
+    .coach-grid { grid-template-columns: 1fr; }
+  }
+
+  .coach-main { min-width: 0; }
+  .coach-side { min-width: 0; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--text-3);
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .status-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .status-row:last-child { border-bottom: none; }
+
+  .status-row .label { color: var(--text-2); font-size: 13px; }
+  .status-row .value { font-family: var(--mono); font-size: 12px; }
+
+  .status-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-3);
+    margin-right: 8px;
+  }
+  .status-dot.ready { background: var(--ok); }
+  .status-dot.pending { background: var(--accent); }
+  .status-dot.locked { background: var(--warn); }
+
+  /* SEGMENT NAVIGATOR */
+  .segment-list { list-style: none; }
+
+  .segment-item {
+    display: flex;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .segment-item:hover { background: var(--surface-2); margin: 0 -16px; padding: 14px 16px; border-bottom-color: transparent; }
+  .segment-item:last-child { border-bottom: none; }
+  .segment-item.active {
+    background: var(--accent-glow);
+    margin: 0 -16px;
+    padding: 14px 16px;
+    border-radius: var(--radius);
+    border-bottom-color: transparent;
+  }
+  .segment-item.complete { opacity: 0.6; }
+
+  .segment-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-3);
+    width: 28px;
+    flex-shrink: 0;
+    padding-top: 2px;
+    letter-spacing: 0.05em;
+  }
+  .segment-item.active .segment-num { color: var(--accent); }
+  .segment-item.complete .segment-num { color: var(--ok); }
+
+  .segment-info { flex: 1; min-width: 0; }
+
+  .segment-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+
+  .segment-time {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-3);
+    letter-spacing: 0.05em;
+  }
+
+  /* COACH SEGMENT VIEW */
+  .coach-segment {
+    background: var(--ink-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 32px;
+    margin-bottom: 24px;
+  }
+
+  .coach-segment .seg-eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    margin-bottom: 12px;
+  }
+
+  .coach-segment h2 { margin-bottom: 24px; }
+
+  .facilitation-block {
+    background: var(--surface);
+    border-left: 3px solid var(--accent);
+    padding: 20px 24px;
+    margin: 20px 0;
+    border-radius: 0 var(--radius) var(--radius) 0;
+  }
+
+  .facilitation-block .label {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .facilitation-block p { color: var(--text); line-height: 1.7; }
+  .facilitation-block ul { list-style: none; padding-left: 0; }
+  .facilitation-block li {
+    color: var(--text);
+    padding: 6px 0;
+    padding-left: 20px;
+    position: relative;
+  }
+  .facilitation-block li:before {
+    content: "→";
+    position: absolute;
+    left: 0;
+    color: var(--accent);
+  }
+
+  .controls-bar {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 24px;
+    background: var(--ink-2);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--line);
+    margin-bottom: 16px;
+  }
+
+  /* TIMER */
+  .timer-display {
+    font-family: var(--mono);
+    font-size: 48px;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    color: var(--text);
+    text-align: center;
+    padding: 24px 0;
+  }
+
+  .timer-display.warn { color: var(--accent); }
+  .timer-display.over { color: var(--warn); }
+
+  .timer-controls {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  /* REVEALS */
+  .reveal-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+
+  .reveal-card.brett { border-left: 3px solid #6ba3d6; }
+  .reveal-card.cailie { border-left: 3px solid #d68ec5; }
+
+  .reveal-card .author {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .reveal-card.brett .author { color: #6ba3d6; }
+  .reveal-card.cailie .author { color: #d68ec5; }
+
+  .reveal-card .q-label {
+    font-family: var(--body);
+    font-size: 13px;
+    color: var(--text-3);
+    margin-bottom: 6px;
+    font-style: italic;
+  }
+
+  .reveal-card .answer {
+    color: var(--text);
+    margin-bottom: 20px;
+    white-space: pre-wrap;
+    line-height: 1.7;
+  }
+
+  .reveal-card .answer:last-child { margin-bottom: 0; }
+
+  .reveal-card .answer.empty {
+    color: var(--text-3);
+    font-style: italic;
+  }
+
+  .reveal-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  @media (max-width: 800px) {
+    .reveal-pair { grid-template-columns: 1fr; }
+  }
+
+  /* COUNTDOWN OVERLAY */
+  .countdown-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(26, 24, 20, 0.96);
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    z-index: 1000;
+    animation: fadeIn 0.3s ease;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  .countdown-number {
+    font-family: var(--display);
+    font-size: 240px;
+    font-weight: 300;
+    line-height: 1;
+    color: var(--accent);
+    animation: pulse 1s ease;
+  }
+
+  @keyframes pulse {
+    0% { transform: scale(0.8); opacity: 0; }
+    50% { transform: scale(1.1); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  .countdown-label {
+    font-family: var(--mono);
+    font-size: 14px;
+    text-transform: uppercase;
+    letter-spacing: 0.3em;
+    color: var(--text-2);
+    margin-top: 24px;
+  }
+
+  /* NON-NEG GRID */
+  .nonneg-grid {
+    display: grid;
+    grid-template-columns: 140px 1fr 1fr;
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .nonneg-cell {
+    background: var(--surface);
+    padding: 16px;
+  }
+
+  .nonneg-cell.header {
+    background: var(--ink-2);
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-3);
+    display: flex;
+    align-items: center;
+  }
+
+  .nonneg-cell.header.brett { color: #6ba3d6; }
+  .nonneg-cell.header.cailie { color: #d68ec5; }
+
+  .nonneg-cell.label {
+    background: var(--ink-2);
+    font-weight: 500;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+  }
+
+  .nonneg-cell.diverge { background: var(--warn-bg); border-left: 2px solid var(--warn); }
+
+  .nonneg-cell .value {
+    color: var(--text);
+    white-space: pre-wrap;
+    line-height: 1.5;
+  }
+
+  .nonneg-cell .value.empty {
+    color: var(--text-3);
+    font-style: italic;
+  }
+
+  /* IP ASSETS */
+  .ip-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+
+  .ip-card h4 {
+    margin-bottom: 16px;
+    color: var(--accent);
+    font-family: var(--display);
+    font-size: 22px;
+    font-weight: 400;
+  }
+
+  .ip-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  @media (max-width: 720px) {
+    .ip-grid { grid-template-columns: 1fr; }
+  }
+
+  .ip-side {
+    background: var(--ink-2);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+
+  .ip-side.brett { border-left: 3px solid #6ba3d6; }
+  .ip-side.cailie { border-left: 3px solid #d68ec5; }
+
+  .ip-side .author {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    margin-bottom: 12px;
+  }
+  .ip-side.brett .author { color: #6ba3d6; }
+  .ip-side.cailie .author { color: #d68ec5; }
+
+  .ip-field { margin-bottom: 12px; }
+  .ip-field:last-child { margin-bottom: 0; }
+  .ip-field .ip-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-3);
+    margin-bottom: 4px;
+    font-family: var(--mono);
+  }
+  .ip-field .ip-value { color: var(--text); white-space: pre-wrap; line-height: 1.5; }
+  .ip-field .ip-value.empty { color: var(--text-3); font-style: italic; }
+
+  .ip-conflict-flag {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn);
+    color: var(--warn);
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-top: 12px;
+    display: inline-block;
+  }
+
+  /* SCORES */
+  .score-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 24px 0;
+  }
+
+  @media (max-width: 720px) { .score-grid { grid-template-columns: 1fr; } }
+
+  .score-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    text-align: center;
+  }
+
+  .score-card.brett { border-left: 3px solid #6ba3d6; }
+  .score-card.cailie { border-left: 3px solid #d68ec5; }
+
+  .score-card .author {
+    font-family: var(--mono);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    margin-bottom: 16px;
+  }
+  .score-card.brett .author { color: #6ba3d6; }
+  .score-card.cailie .author { color: #d68ec5; }
+
+  .score-pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .score-block { padding: 16px 0; }
+
+  .score-block .score-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--text-3);
+    margin-bottom: 8px;
+  }
+
+  .score-block .score-value {
+    font-family: var(--display);
+    font-size: 56px;
+    font-weight: 300;
+    line-height: 1;
+    color: var(--text);
+  }
+
+  .score-block .score-value.below { color: var(--warn); }
+  .score-block .score-value.meets { color: var(--ok); }
+  .score-block .score-value.empty { color: var(--text-3); font-size: 32px; }
+
+  .score-verdict {
+    padding: 24px;
+    border-radius: var(--radius-lg);
+    text-align: center;
+    margin: 24px 0;
+  }
+
+  .score-verdict.pass { background: var(--ok-bg); border: 1px solid var(--ok); color: var(--ok); }
+  .score-verdict.fail { background: var(--warn-bg); border: 1px solid var(--warn); color: var(--warn); }
+
+  .score-verdict h3 {
+    color: inherit;
+    font-family: var(--display);
+    margin-bottom: 8px;
+  }
+
+  .score-verdict p { color: inherit; opacity: 0.85; }
+
+  /* FOUNDER SESSION INPUTS */
+  .input-block {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+
+  .input-block h4 {
+    margin-bottom: 6px;
+    font-family: var(--display);
+    font-size: 20px;
+    font-weight: 400;
+  }
+
+  .input-block .help {
+    color: var(--text-3);
+    font-size: 13px;
+    margin-bottom: 16px;
+    font-style: italic;
+  }
+
+  .nonneg-input-grid {
+    display: grid;
+    gap: 16px;
+  }
+
+  .ip-input-grid {
+    display: grid;
+    gap: 12px;
+  }
+
+  .score-input-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-top: 16px;
+  }
+
+  .score-input-grid .score-input-block {
+    text-align: center;
+  }
+
+  .score-input-grid input[type="number"] {
+    font-family: var(--display);
+    font-size: 48px;
+    text-align: center;
+    padding: 16px;
+    -moz-appearance: textfield;
+  }
+
+  .score-input-grid input[type="number"]::-webkit-outer-spin-button,
+  .score-input-grid input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .score-input-block .score-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: var(--text-3);
+    margin-bottom: 8px;
+  }
+
+  /* WAITING */
+  .waiting-card {
+    background: var(--surface);
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-lg);
+    padding: 48px 32px;
+    text-align: center;
+  }
+
+  .waiting-card h3 {
+    font-family: var(--display);
+    font-size: 28px;
+    font-weight: 300;
+    color: var(--text);
+    margin-bottom: 12px;
+  }
+
+  .waiting-card p {
+    color: var(--text-3);
+  }
+
+  .waiting-card .pulse {
+    width: 12px;
+    height: 12px;
+    background: var(--accent);
+    border-radius: 50%;
+    margin: 24px auto 0;
+    animation: pulseDot 1.6s ease infinite;
+  }
+
+  @keyframes pulseDot {
+    0%, 100% { opacity: 0.4; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1.2); }
+  }
+
+  /* EXIT PANEL */
+  .exit-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 24px 0;
+  }
+
+  @media (max-width: 900px) { .exit-grid { grid-template-columns: 1fr; } }
+
+  .exit-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+
+  .exit-card:hover:not(.disabled) {
+    border-color: var(--accent);
+    background: var(--surface-2);
+  }
+
+  .exit-card.selected {
+    border-color: var(--accent);
+    background: var(--accent-glow);
+  }
+
+  .exit-card.disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  .exit-card .exit-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  .exit-card .exit-tag.locked { color: var(--warn); }
+
+  .exit-card h3 {
+    font-family: var(--display);
+    font-size: 22px;
+    font-weight: 400;
+    margin-bottom: 8px;
+  }
+
+  .exit-card p {
+    font-size: 13px;
+    color: var(--text-3);
+  }
+
+  .exit-detail-panel {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 32px;
+    margin-top: 24px;
+  }
+
+  .signature-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 24px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+  }
+
+  @media (max-width: 720px) { .signature-row { grid-template-columns: 1fr; } }
+
+  /* SUMMARY */
+  .summary-section {
+    margin-bottom: 48px;
+  }
+
+  .summary-section h3 {
+    color: var(--accent);
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* UTILITY */
+  .hidden { display: none !important; }
+  .text-muted { color: var(--text-3); }
+  .text-accent { color: var(--accent); }
+  .text-warn { color: var(--warn); }
+  .text-ok { color: var(--ok); }
+  .mb-md { margin-bottom: 16px; }
+  .mb-lg { margin-bottom: 32px; }
+  .mt-lg { margin-top: 32px; }
+  .text-center { text-align: center; }
+
+  .note {
+    background: var(--surface);
+    border-left: 2px solid var(--text-3);
+    padding: 12px 16px;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    font-size: 13px;
+    color: var(--text-2);
+    margin: 16px 0;
+  }
+
+  .note.warn { border-left-color: var(--warn); }
+
+  .sync-warning {
+    background: rgba(217, 120, 66, 0.08);
+    border: 1px solid var(--accent-deep);
+    border-left: 3px solid var(--accent);
+    padding: 16px 20px;
+    border-radius: var(--radius-lg);
+    font-size: 14px;
+    color: var(--text);
+    margin-bottom: 24px;
+    line-height: 1.5;
+  }
+  .sync-warning strong { color: var(--accent); display: block; margin-bottom: 4px; }
+  .sync-warning.fail { background: var(--warn-bg); border-color: var(--warn); border-left-color: var(--warn); }
+  .sync-warning.fail strong { color: var(--warn); }
+
+  .backend-config {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 16px 20px;
+    margin: 32px 0 24px;
+  }
+  .backend-config.is-configured { border-left: 3px solid var(--ok); }
+  .backend-config.is-unconfigured { border-left: 3px solid var(--accent); }
+  .bc-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .bc-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .bc-dot.ok { background: var(--ok); }
+  .bc-dot.pending { background: var(--accent); }
+  .bc-status {
+    flex: 1;
+    font-size: 13px;
+    color: var(--text);
+    line-height: 1.4;
+  }
+  .bc-panel {
+    margin-top: 16px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+  .bc-panel input[type="text"] {
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .share-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .share-row input { flex: 1; }
+  .bc-result {
+    margin-top: 12px;
+    font-size: 13px;
+    font-family: var(--mono);
+    min-height: 18px;
+  }
+  .bc-result.ok { color: var(--ok); }
+  .bc-result.fail { color: var(--warn); }
+
+  /* MOBILE TWEAKS */
+  @media (max-width: 720px) {
+    .container { padding: 24px 16px 96px; }
+    .session-header { padding: 16px 20px; }
+    .coach-segment { padding: 24px 20px; }
+    .submit-bar { padding: 16px 20px; margin: 32px -16px -96px; }
+    h1 { font-size: 32px; }
+    .countdown-number { font-size: 140px; }
+  }
+</style>
+
+<div id="app"></div>
+
+<script>
+  /* ========================================================================
+     CONSTANTS — SESSION STRUCTURE
+     ======================================================================== */
+
+  const SEGMENTS = [
+    { num: 1, title: 'Opening & Operating Rules', minutes: 10, key: 'opening' },
+    { num: 2, title: 'The Honest Read', minutes: 20, key: 'honest-read' },
+    { num: 3, title: 'The Market Is Not Coming Back', minutes: 15, key: 'market' },
+    { num: 4, title: 'What Do You Want To Be Famous For?', minutes: 20, key: 'famous-for' },
+    { num: 5, title: 'The Non-Negotiables Map', minutes: 15, key: 'nonneg' },
+    { num: 6, title: 'The IP & Brand Equity Question', minutes: 15, key: 'ip' },
+    { num: 7, title: 'Discern — The 7/10 Test', minutes: 10, key: 'discern' },
+    { num: 8, title: 'Define the Exit', minutes: 10, key: 'exit' }
+  ];
+
+  const IP_ASSETS = [
+    { key: 'brand', label: 'Content Creatures brand' },
+    { key: 'method', label: 'BetterStory Method' },
+    { key: 'clients', label: 'Client relationships & contact data' },
+    { key: 'outreach', label: 'Prospect & outreach systems' }
+  ];
+
+  const NONNEG_DIMS = [
+    { key: 'hours', label: 'Hours', prompt: 'Maximum working week. Evenings/weekends per month. School-run constraints.' },
+    { key: 'location', label: 'Location', prompt: 'Days in London per week. Days at home. Travel tolerance.' },
+    { key: 'scale', label: 'Scale', prompt: 'Max direct reports. Max active freelance partners. Max live engagements.' },
+    { key: 'money', label: 'Money', prompt: 'Personal drawings floor (net/month). Founder loan timeline. Risk capital.' }
+  ];
+
+  const PREWORK_SECTIONS = [
+    {
+      title: 'The Best of What Was',
+      letter: 'A',
+      questions: [
+        { num: 1, label: 'Identify the three peak moments of Content Creatures over the last twelve years.', help: 'The moments when the business felt most alive and most you. For each, write down: who was in the room, what kind of work it was, who the client was, what the commercial model was, and what conditions made it possible.', tall: true },
+        { num: 2, label: 'Of those three peak moments, what is the common pattern?', help: 'What was present that is no longer present today?' },
+        { num: 3, label: 'What is the one piece of work Content Creatures made that you are still most proud of, and why?' }
+      ]
+    },
+    {
+      title: 'The Brutal Account',
+      letter: 'B',
+      questions: [
+        { num: 4, label: 'What is the single biggest shared mistake the two of you made as co-founders over twelve years?', help: 'Not a market failure or an external event — a decision you both made or both failed to make.', tall: true, headline: true },
+        { num: 5, label: 'What is the previously unsaid grievance you are bringing into this session?', help: 'The thing you have never said out loud because the timing was never right. Write it as a single sentence, then write the longer version underneath.', tall: true, headline: true },
+        { num: 6, label: 'What is one thing the other founder has done over the last twelve years that you have privately admired but never told them?' },
+        { num: 7, label: 'In which moments over the last three years did you stop telling each other the truth, and why?' }
+      ]
+    },
+    {
+      title: 'The Commercial Floor',
+      letter: 'C',
+      questions: [
+        { num: 8, label: 'What is the absolute minimum net personal monthly drawing you require to make a rebuild worth doing?', help: 'Not aspirational. Floor.', short: true },
+        { num: 9, label: 'What is your target net personal monthly drawing by year two of any rebuild?', help: 'Be specific.', short: true },
+        { num: 10, label: 'What is the minimum annual revenue the new entity would need to deliver in year one to clear the floor in question 8 plus all reasonable overheads?', help: 'Take honest account of likely freelance, software, and indirect costs.' },
+        { num: 11, label: 'How much of your own capital are you willing to put back into a rebuild, and what is the maximum runway in months you would tolerate before the entity is cash-positive?' },
+        { num: 12, label: 'If the rebuild fails in year two, what is your personal financial fallback?', help: 'Be honest about how exposed you actually are.' }
+      ]
+    },
+    {
+      title: 'What I Actually Want Next',
+      letter: 'D',
+      questions: [
+        { num: 13, label: 'In five years, when someone introduces you at a professional event, what do you want them to say you do?', help: 'One sentence.', headline: true },
+        { num: 14, label: 'What activities in your working week genuinely energise you, and which drain you?', help: 'List five of each.', tall: true },
+        { num: 15, label: 'If money were not a factor, what would you be doing professionally in 18 months?', help: 'Now: how far is that from what a rebuild with the other founder would actually look like?' },
+        { num: 16, label: 'Of the three honest options on the table — non-voice operational co-founder in the new entity, separate-but-networked practice, or in-house role elsewhere — which one, in your gut, do you most want? Which one do you most fear? Why?', tall: true },
+        { num: 17, label: 'What is the work you have been avoiding admitting you want to do?' }
+      ]
+    },
+    {
+      title: 'Working With You Again',
+      letter: 'E',
+      questions: [
+        { num: 18, label: 'What is your deepest fear about rebuilding a business with the other founder?', help: 'Name it specifically. Not a category — the actual fear.' },
+        { num: 19, label: 'What is your highest hope about rebuilding with them?', help: 'What would have to be true for this rebuild to be the best decision you ever made?' },
+        { num: 20, label: 'What is the specific behaviour or pattern from the other founder that, if it persisted, would make a rebuild impossible for you?' },
+        { num: 21, label: 'What is the specific behaviour or pattern of your own that you know the other founder has tolerated, that you would have to change?' },
+        { num: 22, label: 'On a 1–10 scale, how much trust do you have right now that the other founder will tell you the truth in difficult moments? On the same scale, how much trust do you have that you will tell them the truth?', short: true }
+      ]
+    },
+    {
+      title: 'The Cleavable Assets',
+      letter: 'F',
+      questions: [
+        { num: 23, label: 'For each of the four assets — Content Creatures brand, BetterStory Method, client relationships and data, outreach/automation systems — write down (a) what you believe it is worth, in cash or strategic terms, (b) what you personally contributed to building it, and (c) whether you want to take it, share it, retire it, or sell it in any outcome.', tall: true },
+        { num: 24, label: 'Which of the four assets, if you walked away from the partnership, would you most regret losing? Which would you be relieved to leave behind?' },
+        { num: 25, label: 'Are there any clients, prospects, or relationships that you privately consider "yours" rather than the agency\'s?', help: 'Name them.' }
+      ]
+    },
+    {
+      title: 'The Final Honest Question',
+      letter: 'G',
+      questions: [
+        { num: 26, label: 'Complete this sentence in writing, in one paragraph:', help: '"The reason I have not already made this decision is..."', tall: true }
+      ]
+    }
+  ];
+
+  const FOUNDERS = {
+    brett: { name: 'Brett', display: 'Brett Davey', colour: '#6ba3d6' },
+    cailie: { name: 'Cailie', display: 'Cailie Dimmock', colour: '#d68ec5' }
+  };
+
+  /* ========================================================================
+     STORAGE LAYER
+     ======================================================================== */
+
+  const STORAGE_KEYS = {
+    PREWORK_BRETT: 'cc-disc-pw-brett',
+    PREWORK_CAILIE: 'cc-disc-pw-cailie',
+    SESSION_COACH: 'cc-disc-sess-coach',
+    SESSION_BRETT: 'cc-disc-sess-brett',
+    SESSION_CAILIE: 'cc-disc-sess-cailie'
+  };
+
+  const defaultPreworkOne = () => ({ submitted: false, submittedAt: null, answers: {} });
+
+  const defaultPrework = () => ({
+    brett: defaultPreworkOne(),
+    cailie: defaultPreworkOne()
+  });
+
+  const defaultSessionCoach = () => ({
+    currentSegment: 1,
+    reveals: {},
+    countdown: null,
+    timer: { startedAt: null, segment: null, paused: false, pausedAt: null, accumulated: 0 },
+    exit: { type: null, fields: {}, signedBrett: '', signedCailie: '', signedAt: null }
+  });
+
+  const defaultSessionFounder = () => ({
+    archetype: '',
+    famousFor: '',
+    famousForLocked: false,
+    nonneg: { hours: '', location: '', scale: '', money: '' },
+    nonnegLocked: false,
+    ip: {
+      brand: { value: '', contribution: '', intent: '' },
+      method: { value: '', contribution: '', intent: '' },
+      clients: { value: '', contribution: '', intent: '' },
+      outreach: { value: '', contribution: '', intent: '' }
+    },
+    ipLocked: false,
+    scores: { energy: null, confidence: null },
+    scoresLocked: false
+  });
+
+  const defaultSession = () => ({
+    ...defaultSessionCoach(),
+    brett: defaultSessionFounder(),
+    cailie: defaultSessionFounder()
+  });
+
+  /* ========================================================================
+     STORAGE ABSTRACTION
+     Tries (in order):
+       1. cloud — a Google Apps Script Web App backend. Cross-user sync.
+          BACKEND_URL is read from the URL hash (#backend=...) or, on the
+          coach's device, from localStorage after they configure it.
+       2. window.storage — Claude.ai's artifact API (works in chat preview).
+       3. localStorage — persists per-browser only, no cross-user sync.
+       4. memory — final fallback if nothing else works.
+     ======================================================================== */
+
+  const MEMORY_STORE = {};
+  let STORAGE_MODE = 'memory';
+  let BACKEND_URL = '';
+  let storageGet = async (_k) => null;
+  let storageSet = async (_k, _v) => false;
+  let storageGetAll = null; // populated only in cloud mode for batched reads
+  let storageReset = async () => false;
+
+  function loadBackendUrl() {
+    // Priority 1: URL hash (e.g. #backend=https%3A//script.google.com/...)
+    try {
+      const hash = window.location.hash || '';
+      const m = hash.match(/[#&]backend=([^&]+)/);
+      if (m) {
+        BACKEND_URL = decodeURIComponent(m[1]);
+        try { localStorage.setItem('cc-disc-backend-url', BACKEND_URL); } catch (e) {}
+        return;
+      }
+    } catch (e) {}
+    // Priority 2: previously-saved URL in localStorage (coach's device)
+    try {
+      const saved = localStorage.getItem('cc-disc-backend-url');
+      if (saved) BACKEND_URL = saved;
+    } catch (e) {}
+  }
+
+  function configureCloudStorage(url) {
+    STORAGE_MODE = 'cloud';
+    BACKEND_URL = url;
+    storageGet = async (key) => {
+      try {
+        const r = await fetch(url + '?key=' + encodeURIComponent(key), { method: 'GET' });
+        if (!r.ok) return null;
+        const data = await r.json();
+        return data && data.value ? data.value : null;
+      } catch (e) { return null; }
+    };
+    storageSet = async (key, value) => {
+      try {
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'set', key: key, value: value })
+        });
+        if (!r.ok) return false;
+        const data = await r.json();
+        return !!(data && data.ok);
+      } catch (e) { return false; }
+    };
+    storageGetAll = async () => {
+      try {
+        const r = await fetch(url + '?action=getAll', { method: 'GET' });
+        if (!r.ok) return null;
+        const data = await r.json();
+        return data && data.values ? data.values : null;
+      } catch (e) { return null; }
+    };
+    storageReset = async () => {
+      try {
+        const r = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'reset' })
+        });
+        if (!r.ok) return false;
+        const data = await r.json();
+        return !!(data && data.ok);
+      } catch (e) { return false; }
+    };
+  }
+
+  function configureWindowStorage() {
+    STORAGE_MODE = 'window';
+    storageGet = async (key) => {
+      try {
+        const r = await window.storage.get(key, true);
+        return r && r.value ? r.value : null;
+      } catch (e) { return null; }
+    };
+    storageSet = async (key, value) => {
+      try {
+        await window.storage.set(key, value, true);
+        return true;
+      } catch (e) { return false; }
+    };
+    storageGetAll = null;
+    storageReset = async () => {
+      // delete each key
+      await Promise.all(Object.values(STORAGE_KEYS).map(k => {
+        try { return window.storage.delete(k, true); } catch (e) { return Promise.resolve(); }
+      }));
+      return true;
+    };
+  }
+
+  function configureLocalStorage() {
+    STORAGE_MODE = 'local';
+    storageGet = async (key) => {
+      try { return localStorage.getItem(key); } catch (e) { return null; }
+    };
+    storageSet = async (key, value) => {
+      try { localStorage.setItem(key, value); return true; } catch (e) { return false; }
+    };
+    storageGetAll = null;
+    storageReset = async () => {
+      Object.values(STORAGE_KEYS).forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+      return true;
+    };
+  }
+
+  function configureMemoryStorage() {
+    STORAGE_MODE = 'memory';
+    storageGet = async (key) => MEMORY_STORE[key] || null;
+    storageSet = async (key, value) => { MEMORY_STORE[key] = value; return true; };
+    storageGetAll = null;
+    storageReset = async () => { Object.keys(MEMORY_STORE).forEach(k => delete MEMORY_STORE[k]); return true; };
+  }
+
+  loadBackendUrl();
+
+  (function detectStorage() {
+    // Tier 1: cloud backend (if URL configured)
+    if (BACKEND_URL && BACKEND_URL.length > 0) {
+      configureCloudStorage(BACKEND_URL);
+      return;
+    }
+    // Tier 2: window.storage (Claude.ai shared persistent storage)
+    try {
+      if (typeof window !== 'undefined' &&
+          window.storage &&
+          typeof window.storage.get === 'function' &&
+          typeof window.storage.set === 'function') {
+        configureWindowStorage();
+        return;
+      }
+    } catch (e) {}
+    // Tier 3: localStorage
+    try {
+      const testKey = '__cc_disc_probe__';
+      localStorage.setItem(testKey, 'x');
+      const got = localStorage.getItem(testKey);
+      localStorage.removeItem(testKey);
+      if (got === 'x') {
+        configureLocalStorage();
+        return;
+      }
+    } catch (e) {}
+    // Tier 4: memory only
+    configureMemoryStorage();
+  })();
+
+  // Test backend connectivity (used during setup)
+  async function testBackend(url) {
+    try {
+      const r = await fetch(url + '?action=ping', { method: 'GET' });
+      if (!r.ok) return false;
+      const data = await r.json();
+      return !!(data && data.ok);
+    } catch (e) { return false; }
+  }
+
+  async function loadOne(key, defaultFn, raw) {
+    // If a raw value was supplied (from batched getAll), use it; otherwise fetch
+    let v = raw;
+    if (v === undefined) {
+      try { v = await storageGet(key); } catch (e) { v = null; }
+    }
+    if (!v) return defaultFn();
+    try { return { ...defaultFn(), ...JSON.parse(v) }; }
+    catch (e) { return defaultFn(); }
+  }
+
+  async function loadData() {
+    let batch = null;
+    if (STORAGE_MODE === 'cloud' && storageGetAll) {
+      batch = await storageGetAll();
+    }
+
+    const [pwB, pwC, sCoach, sBrett, sCailie] = await Promise.all([
+      loadOne(STORAGE_KEYS.PREWORK_BRETT, defaultPreworkOne, batch ? batch[STORAGE_KEYS.PREWORK_BRETT] : undefined),
+      loadOne(STORAGE_KEYS.PREWORK_CAILIE, defaultPreworkOne, batch ? batch[STORAGE_KEYS.PREWORK_CAILIE] : undefined),
+      loadOne(STORAGE_KEYS.SESSION_COACH, defaultSessionCoach, batch ? batch[STORAGE_KEYS.SESSION_COACH] : undefined),
+      loadOne(STORAGE_KEYS.SESSION_BRETT, defaultSessionFounder, batch ? batch[STORAGE_KEYS.SESSION_BRETT] : undefined),
+      loadOne(STORAGE_KEYS.SESSION_CAILIE, defaultSessionFounder, batch ? batch[STORAGE_KEYS.SESSION_CAILIE] : undefined)
+    ]);
+
+    const dB = defaultSessionFounder();
+    const dC = defaultSessionFounder();
+    sBrett.nonneg = { ...dB.nonneg, ...(sBrett.nonneg || {}) };
+    sCailie.nonneg = { ...dC.nonneg, ...(sCailie.nonneg || {}) };
+    sBrett.ip = { ...dB.ip, ...(sBrett.ip || {}) };
+    sCailie.ip = { ...dC.ip, ...(sCailie.ip || {}) };
+    sBrett.scores = { ...dB.scores, ...(sBrett.scores || {}) };
+    sCailie.scores = { ...dC.scores, ...(sCailie.scores || {}) };
+    return {
+      prework: { brett: pwB, cailie: pwC },
+      session: { ...sCoach, brett: sBrett, cailie: sCailie }
+    };
+  }
+
+  async function savePreworkFor(founder) {
+    const key = founder === 'brett' ? STORAGE_KEYS.PREWORK_BRETT : STORAGE_KEYS.PREWORK_CAILIE;
+    return storageSet(key, JSON.stringify(data.prework[founder]));
+  }
+
+  async function saveSessionFounder(founder) {
+    const key = founder === 'brett' ? STORAGE_KEYS.SESSION_BRETT : STORAGE_KEYS.SESSION_CAILIE;
+    return storageSet(key, JSON.stringify(data.session[founder]));
+  }
+
+  async function saveSessionCoach() {
+    const coachPayload = {
+      currentSegment: data.session.currentSegment,
+      reveals: data.session.reveals,
+      countdown: data.session.countdown,
+      timer: data.session.timer,
+      exit: data.session.exit
+    };
+    return storageSet(STORAGE_KEYS.SESSION_COACH, JSON.stringify(coachPayload));
+  }
+
+  // Unified save dispatcher — routes by what changed, based on path
+  async function savePath(path) {
+    if (path[0] === 'prework') {
+      return savePreworkFor(path[1]);
+    }
+    if (path[0] === 'session') {
+      if (path[1] === 'brett' || path[1] === 'cailie') return saveSessionFounder(path[1]);
+      // coach-owned: currentSegment, reveals, countdown, timer, exit
+      return saveSessionCoach();
+    }
+    return false;
+  }
+
+  /* ========================================================================
+     APP STATE
+     ======================================================================== */
+
+  // role/view kept in memory only — re-selection on refresh is a 1-click step
+  // and is preferable to forbidden browser storage. Actual session data lives
+  // in window.storage and persists.
+  let role = null; // 'coach', 'brett', 'cailie'
+  let view = 'menu';
+  let data = { prework: defaultPrework(), session: defaultSession() };
+  let saveTimers = {};
+  let savesInFlight = 0; // counter for awaited storage.set calls — poll skips while > 0
+  let pollInterval = null;
+  let timerInterval = null;
+  let countdownShown = null; // tracks last shown countdown id to avoid re-showing
+
+  function setRole(r) {
+    role = r;
+    view = r === 'coach' ? 'dashboard' : 'menu';
+    render();
+  }
+
+  function setView(v) {
+    view = v;
+    render();
+  }
+
+  function logout() {
+    role = null;
+    view = 'menu';
+    render();
+  }
+
+  /* ========================================================================
+     HELPERS
+     ======================================================================== */
+
+  function escapeHtml(s) {
+    if (s === null || s === undefined) return '';
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function preworkProgress(founderKey) {
+    const answers = data.prework[founderKey].answers || {};
+    const total = 26;
+    let filled = 0;
+    for (let i = 1; i <= 26; i++) {
+      if (answers['q' + i] && answers['q' + i].trim().length > 0) filled++;
+    }
+    return { filled, total };
+  }
+
+  function divergent(a, b) {
+    if (!a && !b) return false;
+    if (!a || !b) return true;
+    // simple text compare: if exact match, not divergent
+    return a.trim().toLowerCase() !== b.trim().toLowerCase();
+  }
+
+  function scoresMeetThreshold() {
+    const bs = data.session.brett.scores;
+    const cs = data.session.cailie.scores;
+    if (bs.energy === null || bs.confidence === null || cs.energy === null || cs.confidence === null) return null;
+    return bs.energy >= 7 && bs.confidence >= 7 && cs.energy >= 7 && cs.confidence >= 7;
+  }
+
+  function allScoresSubmitted() {
+    return data.session.brett.scoresLocked && data.session.cailie.scoresLocked;
+  }
+
+  /* ========================================================================
+     COUNTDOWN
+     ======================================================================== */
+
+  async function triggerCountdown(forKey) {
+    const cd = { id: Date.now().toString(), forKey, startedAt: Date.now() };
+    data.session.countdown = cd;
+    await saveSessionCoach();
+    showCountdown(cd);
+  }
+
+  function showCountdown(cd) {
+    if (countdownShown === cd.id) return;
+    countdownShown = cd.id;
+
+    // remove any existing
+    const existing = document.querySelector('.countdown-overlay');
+    if (existing) existing.remove();
+
+    const overlay = document.createElement('div');
+    overlay.className = 'countdown-overlay';
+    overlay.innerHTML = `
+      <div class="countdown-number" id="cd-num">3</div>
+      <div class="countdown-label">REVEAL IN...</div>
+    `;
+    document.body.appendChild(overlay);
+
+    const numEl = overlay.querySelector('#cd-num');
+
+    setTimeout(() => {
+      numEl.textContent = '2';
+      numEl.style.animation = 'none';
+      void numEl.offsetWidth;
+      numEl.style.animation = 'pulse 1s ease';
+    }, 1000);
+    setTimeout(() => {
+      numEl.textContent = '1';
+      numEl.style.animation = 'none';
+      void numEl.offsetWidth;
+      numEl.style.animation = 'pulse 1s ease';
+    }, 2000);
+    setTimeout(async () => {
+      overlay.remove();
+      // mark reveal for this segment
+      const segKey = data.session.countdown && data.session.countdown.forKey;
+      if (segKey) {
+        data.session.reveals[segKey] = true;
+        if (role === 'coach') {
+          // coach is authoritative — clear countdown and save
+          data.session.countdown = null;
+          await saveSessionCoach();
+        }
+      }
+      render();
+    }, 3000);
+  }
+
+  /* ========================================================================
+     POLLING — keeps non-coach views in sync with coach
+     ======================================================================== */
+
+  function isUserTyping() {
+    const el = document.activeElement;
+    if (!el) return false;
+    const tag = el.tagName;
+    return (tag === 'TEXTAREA' || tag === 'INPUT') && !el.readOnly && !el.disabled;
+  }
+
+  async function poll() {
+    if (!role) return;
+
+    // Skip if user is currently focused in an input, OR a debounced save is
+    // queued, OR a save is in flight. Any of these conditions means the local
+    // data has changes that may not yet be in storage, so a poll-driven render
+    // could wipe user input. We resume polling once everything settles.
+    if (isUserTyping() || savesInFlight > 0 || Object.keys(saveTimers).length > 0) return;
+
+    const before = JSON.stringify({ s: data.session, p: data.prework });
+    const fresh = await loadData();
+    const after = JSON.stringify({ s: fresh.session, p: fresh.prework });
+
+    // check for countdown trigger
+    if (fresh.session.countdown && (!data.session.countdown || data.session.countdown.id !== fresh.session.countdown.id)) {
+      // need to show countdown
+      data = fresh;
+      showCountdown(fresh.session.countdown);
+      return;
+    }
+
+    if (before !== after) {
+      data = fresh;
+      render();
+    }
+  }
+
+  function startPolling() {
+    if (pollInterval) clearInterval(pollInterval);
+    pollInterval = setInterval(poll, 2000);
+  }
+
+  /* ========================================================================
+     TIMER
+     ======================================================================== */
+
+  function startTimer() {
+    if (!data.session.timer || data.session.timer.segment !== data.session.currentSegment) {
+      data.session.timer = {
+        startedAt: Date.now(),
+        segment: data.session.currentSegment,
+        paused: false,
+        pausedAt: null,
+        accumulated: 0
+      };
+    } else if (data.session.timer.paused) {
+      data.session.timer.paused = false;
+      data.session.timer.startedAt = Date.now();
+    } else {
+      data.session.timer.startedAt = Date.now();
+      data.session.timer.accumulated = 0;
+    }
+    saveSessionCoach();
+    runTimerLoop();
+  }
+
+  function pauseTimer() {
+    if (!data.session.timer || data.session.timer.paused) return;
+    const elapsed = Date.now() - (data.session.timer.startedAt || Date.now());
+    data.session.timer.accumulated = (data.session.timer.accumulated || 0) + elapsed;
+    data.session.timer.paused = true;
+    data.session.timer.pausedAt = Date.now();
+    saveSessionCoach();
+    if (timerInterval) clearInterval(timerInterval);
+    updateTimerDisplay();
+  }
+
+  function resetTimer() {
+    data.session.timer = { startedAt: null, segment: null, paused: false, pausedAt: null, accumulated: 0 };
+    saveSessionCoach();
+    if (timerInterval) clearInterval(timerInterval);
+    updateTimerDisplay();
+  }
+
+  function runTimerLoop() {
+    if (timerInterval) clearInterval(timerInterval);
+    timerInterval = setInterval(updateTimerDisplay, 250);
+    updateTimerDisplay();
+  }
+
+  function updateTimerDisplay() {
+    const el = document.getElementById('timer-display');
+    if (!el) return;
+    const t = data.session.timer;
+    if (!t || !t.segment || t.segment !== data.session.currentSegment) {
+      el.textContent = '00:00';
+      el.className = 'timer-display';
+      return;
+    }
+    let elapsed = t.accumulated || 0;
+    if (!t.paused && t.startedAt) {
+      elapsed += Date.now() - t.startedAt;
+    }
+    const seg = SEGMENTS.find(s => s.num === data.session.currentSegment);
+    const segMs = seg ? seg.minutes * 60 * 1000 : 0;
+    const remaining = segMs - elapsed;
+
+    const absVal = Math.abs(remaining);
+    const mins = Math.floor(absVal / 60000);
+    const secs = Math.floor((absVal % 60000) / 1000);
+    const sign = remaining < 0 ? '+' : '';
+    el.textContent = `${sign}${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    el.className = 'timer-display';
+    if (remaining < 0) el.className += ' over';
+    else if (remaining < 120000) el.className += ' warn';
+  }
+
+  /* ========================================================================
+     COACH ACTIONS
+     ======================================================================== */
+
+  async function advanceSegment() {
+    if (data.session.currentSegment < SEGMENTS.length) {
+      data.session.currentSegment += 1;
+      resetTimer();
+      await saveSessionCoach();
+      render();
+    }
+  }
+
+  async function previousSegment() {
+    if (data.session.currentSegment > 1) {
+      data.session.currentSegment -= 1;
+      resetTimer();
+      await saveSessionCoach();
+      render();
+    }
+  }
+
+  async function jumpToSegment(n) {
+    data.session.currentSegment = n;
+    resetTimer();
+    await saveSessionCoach();
+    render();
+  }
+
+  async function toggleReveal(key) {
+    data.session.reveals[key] = !data.session.reveals[key];
+    await saveSessionCoach();
+    render();
+  }
+
+  /* ========================================================================
+     BACKEND CONFIGURATION HANDLERS
+     ======================================================================== */
+
+  function buildShareableUrl() {
+    try {
+      const base = window.location.origin + window.location.pathname + window.location.search;
+      return base + '#backend=' + encodeURIComponent(BACKEND_URL);
+    } catch (e) {
+      return '#backend=' + encodeURIComponent(BACKEND_URL);
+    }
+  }
+
+  function toggleBackendPanel() {
+    const p = document.getElementById('backend-panel');
+    if (p) p.classList.toggle('hidden');
+  }
+
+  async function saveBackendUrl() {
+    const input = document.getElementById('backend-input');
+    const result = document.getElementById('backend-result');
+    if (!input || !result) return;
+    const url = (input.value || '').trim();
+    if (!url) {
+      result.textContent = 'Please paste a URL first.';
+      result.className = 'bc-result fail';
+      return;
+    }
+    if (!/^https:\/\/script\.google\.com\/macros\/s\//i.test(url)) {
+      result.textContent = "That doesn't look like an Apps Script deployment URL. It should start with https://script.google.com/macros/s/";
+      result.className = 'bc-result fail';
+      return;
+    }
+    if (/\/dev\b/i.test(url)) {
+      result.innerHTML = "That's the <strong>test deployment</strong> URL (ends in /dev). It only works when you're logged in as the script owner. You need the <strong>web app deployment</strong> URL (ends in /exec) — go to Deploy → Manage deployments in Apps Script and copy the URL from there.";
+      result.className = 'bc-result fail';
+      return;
+    }
+    if (!/\/exec(\b|$|\?)/i.test(url)) {
+      result.textContent = "The URL doesn't end in /exec. Make sure you've copied the deployment URL from Deploy → Manage deployments, not from elsewhere in the Apps Script editor.";
+      result.className = 'bc-result fail';
+      return;
+    }
+    result.textContent = 'Testing connection...';
+    result.className = 'bc-result';
+    const ok = await testBackend(url);
+    if (!ok) {
+      result.innerHTML = "Couldn't reach the backend. Check that:<br>• The deployment's 'Who has access' is set to <strong>Anyone</strong> (not 'Anyone with Google account')<br>• You completed the authorisation flow when deploying<br>• You can open the URL directly in your browser with ?action=ping appended and see a JSON response";
+      result.className = 'bc-result fail';
+      return;
+    }
+    try { localStorage.setItem('cc-disc-backend-url', url); } catch (e) {}
+    configureCloudStorage(url);
+    result.textContent = 'Connected. Reloading...';
+    result.className = 'bc-result ok';
+    // Reload data from the new backend, then re-render
+    data = await loadData();
+    setTimeout(() => render(), 600);
+  }
+
+  async function clearBackendUrl() {
+    if (!confirm('Disconnect from the cloud backend? Your data will stop syncing between devices.')) return;
+    try { localStorage.removeItem('cc-disc-backend-url'); } catch (e) {}
+    BACKEND_URL = '';
+    // Try to fall back to window.storage or localStorage
+    try {
+      if (typeof window !== 'undefined' &&
+          window.storage &&
+          typeof window.storage.get === 'function') {
+        configureWindowStorage();
+      } else {
+        configureLocalStorage();
+      }
+    } catch (e) {
+      configureLocalStorage();
+    }
+    data = await loadData();
+    render();
+  }
+
+  async function copyShareUrl() {
+    const el = document.getElementById('share-url');
+    if (!el) return;
+    try {
+      await navigator.clipboard.writeText(el.value);
+      el.style.borderColor = 'var(--ok)';
+      setTimeout(() => { el.style.borderColor = ''; }, 1200);
+    } catch (e) {
+      // fallback for browsers without clipboard API
+      el.select();
+      try { document.execCommand('copy'); } catch (e2) {}
+    }
+  }
+
+  /* ========================================================================
+     FOUNDER ACTIONS
+     ======================================================================== */
+
+  function setupAutosave(inputEl, savePathArr) {
+    inputEl.addEventListener('input', () => {
+      const id = savePathArr.join('.');
+
+      // 1. Update local data SYNCHRONOUSLY on every keystroke. This ensures
+      //    local state always matches what the user has typed, so any poll
+      //    that compares local vs storage will see the new value locally.
+      let obj = data;
+      for (let i = 0; i < savePathArr.length - 1; i++) {
+        if (!obj[savePathArr[i]]) obj[savePathArr[i]] = {};
+        obj = obj[savePathArr[i]];
+      }
+      obj[savePathArr[savePathArr.length - 1]] = inputEl.value;
+
+      // 2. Debounce the actual storage write
+      if (saveTimers[id]) clearTimeout(saveTimers[id]);
+      const indicator = inputEl.parentElement.querySelector('.save-indicator');
+      if (indicator) {
+        indicator.textContent = 'Saving…';
+        indicator.classList.remove('saved');
+      }
+      saveTimers[id] = setTimeout(async () => {
+        savesInFlight++;
+        try {
+          await savePath(savePathArr);
+        } catch (e) {
+          console.error('Save failed', e);
+        } finally {
+          savesInFlight--;
+          delete saveTimers[id];
+        }
+        if (indicator) {
+          indicator.textContent = 'Saved';
+          indicator.classList.add('saved');
+          setTimeout(() => { if (indicator) indicator.textContent = ''; }, 2000);
+        }
+      }, 600);
+    });
+  }
+
+  async function submitPrework(founder) {
+    data.prework[founder].submitted = true;
+    data.prework[founder].submittedAt = new Date().toISOString();
+    await savePreworkFor(founder);
+    setView('prework-submitted');
+  }
+
+  async function unsubmitPrework(founder) {
+    data.prework[founder].submitted = false;
+    data.prework[founder].submittedAt = null;
+    await savePreworkFor(founder);
+    setView('prework');
+  }
+
+  async function lockField(founder, field) {
+    data.session[founder][field + 'Locked'] = true;
+    await saveSessionFounder(founder);
+    render();
+  }
+
+  async function unlockField(founder, field) {
+    data.session[founder][field + 'Locked'] = false;
+    await saveSessionFounder(founder);
+    render();
+  }
+
+  async function setExitType(type) {
+    if (data.session.exit.type !== type) {
+      data.session.exit.type = type;
+      data.session.exit.fields = {};
+      await saveSessionCoach();
+      render();
+    }
+  }
+
+  async function signExit(founder, name) {
+    data.session.exit['signed' + founder.charAt(0).toUpperCase() + founder.slice(1)] = name;
+    if (data.session.exit.signedBrett && data.session.exit.signedCailie && !data.session.exit.signedAt) {
+      data.session.exit.signedAt = new Date().toISOString();
+    }
+    // signatures live on coach-owned exit object
+    await saveSessionCoach();
+    render();
+  }
+
+  /* ========================================================================
+     RESET
+     ======================================================================== */
+
+  async function resetAll() {
+    if (!confirm('This will erase ALL pre-work and session data. Are you absolutely sure?')) return;
+    if (!confirm('Final confirmation. This cannot be undone.')) return;
+    data = { prework: defaultPrework(), session: defaultSession() };
+    // First clear all storage entries
+    await storageReset();
+    // Then write the fresh defaults back (so empty form state is consistent)
+    await Promise.all([
+      savePreworkFor('brett'),
+      savePreworkFor('cailie'),
+      saveSessionCoach(),
+      saveSessionFounder('brett'),
+      saveSessionFounder('cailie')
+    ]);
+    render();
+  }
+
+  /* ========================================================================
+     DOWNLOAD SUMMARY
+     ======================================================================== */
+
+  function downloadSummary() {
+    let md = `# CONTENT CREATURES — FOUNDERS' DISCERNMENT SESSION\n\n`;
+    md += `Generated: ${new Date().toLocaleString('en-GB')}\n\n`;
+    md += `---\n\n`;
+
+    // Pre-work
+    md += `## PRE-WORK SUBMISSIONS\n\n`;
+    ['brett', 'cailie'].forEach(f => {
+      md += `### ${FOUNDERS[f].display}\n`;
+      md += `Submitted: ${data.prework[f].submitted ? formatDate(data.prework[f].submittedAt) : 'NOT SUBMITTED'}\n\n`;
+      PREWORK_SECTIONS.forEach(section => {
+        md += `#### Section ${section.letter} — ${section.title}\n\n`;
+        section.questions.forEach(q => {
+          const ans = data.prework[f].answers['q' + q.num] || '_(blank)_';
+          md += `**${q.num}. ${q.label}**\n\n${ans}\n\n`;
+        });
+      });
+      md += `\n---\n\n`;
+    });
+
+    // Session
+    md += `## SESSION RECORD\n\n`;
+
+    md += `### Segment 4 — Famous For (in-session)\n`;
+    md += `- **Brett:** ${data.session.brett.famousFor || '_(blank)_'}\n`;
+    md += `- **Cailie:** ${data.session.cailie.famousFor || '_(blank)_'}\n\n`;
+
+    md += `### Segment 5 — Non-Negotiables\n`;
+    NONNEG_DIMS.forEach(d => {
+      md += `**${d.label}:**\n`;
+      md += `- Brett: ${data.session.brett.nonneg[d.key] || '_(blank)_'}\n`;
+      md += `- Cailie: ${data.session.cailie.nonneg[d.key] || '_(blank)_'}\n\n`;
+    });
+
+    md += `### Segment 6 — IP Assets\n`;
+    IP_ASSETS.forEach(a => {
+      md += `**${a.label}:**\n`;
+      ['value', 'contribution', 'intent'].forEach(field => {
+        const fieldLabel = field === 'value' ? 'Value' : field === 'contribution' ? 'Contribution' : 'Intent';
+        md += `- ${fieldLabel}:\n`;
+        md += `  - Brett: ${data.session.brett.ip[a.key][field] || '_(blank)_'}\n`;
+        md += `  - Cailie: ${data.session.cailie.ip[a.key][field] || '_(blank)_'}\n`;
+      });
+      md += `\n`;
+    });
+
+    md += `### Segment 7 — Discernment Scores (7/10 Test)\n`;
+    md += `| | Energy | Confidence |\n|---|---|---|\n`;
+    md += `| Brett | ${data.session.brett.scores.energy ?? '—'} | ${data.session.brett.scores.confidence ?? '—'} |\n`;
+    md += `| Cailie | ${data.session.cailie.scores.energy ?? '—'} | ${data.session.cailie.scores.confidence ?? '—'} |\n\n`;
+    const verdict = scoresMeetThreshold();
+    if (verdict === true) md += `**Verdict: Threshold MET. Joint rebuild path available.**\n\n`;
+    else if (verdict === false) md += `**Verdict: Threshold NOT MET. Joint rebuild is off the table.**\n\n`;
+    else md += `**Verdict: Pending.**\n\n`;
+
+    md += `### Exit\n`;
+    if (data.session.exit.type) {
+      const exitLabels = {
+        A: 'Exit A — Rebuild Together',
+        B: 'Exit B — Do Not Rebuild Together',
+        C: 'Exit C — Decide Later'
+      };
+      md += `**${exitLabels[data.session.exit.type]}**\n\n`;
+      Object.entries(data.session.exit.fields).forEach(([k, v]) => {
+        md += `- **${k}:** ${v}\n`;
+      });
+      md += `\n**Signed:**\n`;
+      md += `- Brett: ${data.session.exit.signedBrett || '_(not signed)_'}\n`;
+      md += `- Cailie: ${data.session.exit.signedCailie || '_(not signed)_'}\n`;
+      if (data.session.exit.signedAt) md += `- Date: ${formatDate(data.session.exit.signedAt)}\n`;
+    } else {
+      md += `_No exit selected._\n`;
+    }
+
+    const blob = new Blob([md], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `cc-discernment-${new Date().toISOString().slice(0, 10)}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  /* ========================================================================
+     RENDER — ENTRY
+     ======================================================================== */
+
+  function renderEntry() {
+    const cfg = STORAGE_MODE === 'cloud';
+    const shareUrl = cfg ? buildShareableUrl() : '';
+    return `
+      <div class="entry">
+        <div class="entry-inner">
+          <span class="eyebrow">Content Creatures</span>
+          <h1>Founders' Discernment Session</h1>
+          <p class="meta" style="margin-top: 24px;">Brett Davey × Cailie Dimmock</p>
+          <p style="max-width: 540px; color: var(--text-2); margin-top: 24px;">A structured 2-hour conversation to determine whether to rebuild the partnership, separate, or define what's missing before deciding. Select your role below.</p>
+
+          <div class="backend-config ${cfg ? 'is-configured' : 'is-unconfigured'}">
+            <div class="bc-row">
+              <span class="bc-dot ${cfg ? 'ok' : 'pending'}"></span>
+              <span class="bc-status">${cfg ? 'Cloud backend connected — cross-user sync enabled' : 'No cloud backend configured — set one up below for cross-user sync'}</span>
+              <button class="btn btn-ghost btn-sm" onclick="toggleBackendPanel()">${cfg ? 'Reconfigure' : 'Configure'}</button>
+            </div>
+            <div id="backend-panel" class="bc-panel hidden">
+              ${cfg ? `
+                <p style="font-size: 13px; color: var(--text-2); margin-bottom: 12px;">Currently connected to:</p>
+                <input type="text" id="backend-current" readonly value="${escapeHtml(BACKEND_URL)}" style="margin-bottom: 12px;">
+                <p style="font-size: 13px; color: var(--text-2); margin-bottom: 6px;">Send this URL to everyone joining the session — it will auto-configure their browser:</p>
+                <div class="share-row">
+                  <input type="text" id="share-url" readonly value="${escapeHtml(shareUrl)}">
+                  <button class="btn btn-sm" onclick="copyShareUrl()">Copy</button>
+                </div>
+                <p style="font-size: 12px; color: var(--text-3); margin-top: 16px;">Want to use a different backend?</p>
+                <input type="text" id="backend-input" placeholder="Paste new Apps Script URL..." style="margin-top: 4px;">
+                <div style="display: flex; gap: 8px; margin-top: 8px;">
+                  <button class="btn btn-sm" onclick="saveBackendUrl()">Test &amp; save</button>
+                  <button class="btn btn-ghost btn-sm" onclick="clearBackendUrl()">Disconnect</button>
+                </div>
+                <div id="backend-result" class="bc-result"></div>
+              ` : `
+                <p style="font-size: 13px; color: var(--text-2); margin-bottom: 8px;">Paste your Apps Script Web App URL below. (See setup guide for how to get one.)</p>
+                <input type="text" id="backend-input" placeholder="https://script.google.com/macros/s/.../exec">
+                <div style="display: flex; gap: 8px; margin-top: 8px;">
+                  <button class="btn btn-sm" onclick="saveBackendUrl()">Test &amp; save</button>
+                </div>
+                <div id="backend-result" class="bc-result"></div>
+              `}
+            </div>
+          </div>
+
+          <div class="role-grid">
+            <button class="role-btn" onclick="setRole('brett')">
+              <div class="role-name">Brett</div>
+              <div class="role-desc">Pre-work + session input</div>
+            </button>
+            <button class="role-btn" onclick="setRole('cailie')">
+              <div class="role-name">Cailie</div>
+              <div class="role-desc">Pre-work + session input</div>
+            </button>
+            <button class="role-btn" onclick="setRole('coach')">
+              <div class="role-name">Coach</div>
+              <div class="role-desc">Facilitate the session</div>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     RENDER — HEADER
+     ======================================================================== */
+
+  function storageModeLabel() {
+    if (STORAGE_MODE === 'cloud') return { label: 'Cloud sync', cls: 'ok' };
+    if (STORAGE_MODE === 'window') return { label: 'Cloud sync', cls: 'ok' };
+    if (STORAGE_MODE === 'local') return { label: 'This device only', cls: 'warn' };
+    return { label: 'No storage', cls: 'fail' };
+  }
+
+  function renderHeader() {
+    const roleName = role === 'coach' ? 'Coach' : FOUNDERS[role].display;
+    const seg = SEGMENTS.find(s => s.num === data.session.currentSegment);
+    const sm = storageModeLabel();
+    return `
+      <div class="session-header">
+        <div class="brand">
+          Discernment Session
+          <span class="sub">Content Creatures · Brett × Cailie</span>
+        </div>
+        <div class="right">
+          ${role !== 'coach' ? `<span>Current: Segment ${data.session.currentSegment} · ${seg ? seg.title : ''}</span>` : ''}
+          <span class="storage-pill ${sm.cls}" title="Storage mode">${sm.label}</span>
+          <span class="role-pill ${role}">${roleName}</span>
+          <button class="btn btn-ghost btn-sm" onclick="logout()">Switch role</button>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     RENDER — FOUNDER MENU
+     ======================================================================== */
+
+  function renderSyncWarning() {
+    if (STORAGE_MODE === 'cloud') return '';
+    if (STORAGE_MODE === 'window') return '';
+    if (STORAGE_MODE === 'local') {
+      return `<div class="sync-warning">
+        <strong>This-device-only mode.</strong> Your inputs will save in this browser, but they won't sync to other people's devices. To enable cross-user sync, configure a cloud backend from the entry screen (click "Switch role" to return).
+      </div>`;
+    }
+    return `<div class="sync-warning fail">
+      <strong>Storage unavailable.</strong> Your inputs will not persist if you refresh this page. Try a different browser, or take notes offline.
+    </div>`;
+  }
+
+  function renderFounderMenu() {
+    const me = role;
+    const myPrework = data.prework[me];
+    const otherPrework = data.prework[me === 'brett' ? 'cailie' : 'brett'];
+    const prog = preworkProgress(me);
+
+    return `
+      ${renderHeader()}
+      <div class="container">
+        ${renderSyncWarning()}
+        <span class="eyebrow">Welcome, ${FOUNDERS[me].name}</span>
+        <h1>Your discernment workspace</h1>
+        <p style="margin-top: 16px; max-width: 640px;">This is where you complete your pre-work and participate in the live session. Your pre-work answers will not be shown to ${FOUNDERS[me === 'brett' ? 'cailie' : 'brett'].name} until the coach reveals them during the relevant segment.</p>
+
+        <div class="divider"></div>
+
+        <div class="panel">
+          <div class="panel-title">
+            <span>Pre-Work</span>
+            <span style="font-family: var(--mono); font-size: 11px;">${prog.filled}/${prog.total} answered</span>
+          </div>
+          ${myPrework.submitted ? `
+            <p style="color: var(--ok); margin-bottom: 16px;"><span class="status-dot ready"></span>Submitted ${formatDate(myPrework.submittedAt)}</p>
+            <p>Your pre-work is locked. If you need to make changes before the session, you can reopen it.</p>
+            <div style="display: flex; gap: 12px; margin-top: 20px;">
+              <button class="btn btn-ghost" onclick="setView('prework')">Review answers</button>
+              <button class="btn btn-ghost btn-sm" onclick="unsubmitPrework('${me}')">Reopen for editing</button>
+            </div>
+          ` : `
+            <p>${prog.filled === 0 ? 'You have not started your pre-work yet.' : `You're ${Math.round((prog.filled/prog.total)*100)}% complete.`} Submission deadline: 48 hours before the session. Allow 90 minutes minimum.</p>
+            <div style="margin-top: 20px;">
+              <button class="btn" onclick="setView('prework')">${prog.filled === 0 ? 'Start pre-work' : 'Continue pre-work'}</button>
+            </div>
+          `}
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">
+            <span>Live Session</span>
+            <span style="font-family: var(--mono); font-size: 11px;">Segment ${data.session.currentSegment} of 8</span>
+          </div>
+          <p>Join the live session view to follow along with the coach. Inputs will appear when the coach activates each segment.</p>
+          <div style="margin-top: 20px;">
+            <button class="btn" onclick="setView('session')">Enter session</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title"><span>Status</span></div>
+          <div class="status-row">
+            <span class="label">Your pre-work</span>
+            <span class="value"><span class="status-dot ${myPrework.submitted ? 'ready' : 'pending'}"></span>${myPrework.submitted ? 'SUBMITTED' : 'IN PROGRESS'}</span>
+          </div>
+          <div class="status-row">
+            <span class="label">${FOUNDERS[me === 'brett' ? 'cailie' : 'brett'].name}'s pre-work</span>
+            <span class="value"><span class="status-dot ${otherPrework.submitted ? 'ready' : 'pending'}"></span>${otherPrework.submitted ? 'SUBMITTED' : 'AWAITING'}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     RENDER — PREWORK FORM
+     ======================================================================== */
+
+  function renderPrework() {
+    const me = role;
+    const myPrework = data.prework[me];
+    const prog = preworkProgress(me);
+
+    let html = renderHeader();
+    html += `<div class="container">`;
+    html += `<button class="btn btn-ghost btn-sm" onclick="setView('menu')" style="margin-bottom: 24px;">← Back to menu</button>`;
+    html += `<span class="eyebrow">Pre-work · ${FOUNDERS[me].name}</span>`;
+    html += `<h1>Twenty-six questions before we meet</h1>`;
+    html += `<div class="prework-intro">
+      <h3>Instructions</h3>
+      <p>Complete independently. Do not share answers with ${FOUNDERS[me === 'brett' ? 'cailie' : 'brett'].name} before the session — the artifact will not reveal either of your answers to the other until the relevant segment opens during the session itself.</p>
+      <p>Allow 90 minutes minimum. Anything less is avoidance. Submission deadline: 48 hours before the session. Your answers autosave as you type.</p>
+    </div>`;
+
+    PREWORK_SECTIONS.forEach(section => {
+      html += `<div class="section">
+        <div class="section-header">
+          <span class="eyebrow">Section ${section.letter}</span>
+          <h2>${section.title}</h2>
+        </div>`;
+      section.questions.forEach(q => {
+        const id = `pw-${me}-q${q.num}`;
+        const val = myPrework.answers['q' + q.num] || '';
+        const cls = q.tall ? 'tall' : q.short ? 'short' : '';
+        html += `<div class="question">
+          <div class="question-label">
+            <span class="qnum">Q${String(q.num).padStart(2, '0')}</span>
+            <span>${escapeHtml(q.label)}</span>
+          </div>
+          ${q.help ? `<div class="question-help">${escapeHtml(q.help)}</div>` : ''}
+          <textarea id="${id}" class="${cls}" ${myPrework.submitted ? 'readonly' : ''} placeholder="Your answer...">${escapeHtml(val)}</textarea>
+          <div class="save-indicator"></div>
+        </div>`;
+      });
+      html += `</div>`;
+    });
+
+    html += `<div class="submit-bar">
+      <span class="progress"><span class="completed">${prog.filled}</span> / ${prog.total} questions answered</span>
+      ${myPrework.submitted
+        ? `<button class="btn btn-ghost" onclick="unsubmitPrework('${me}')">Reopen for editing</button>`
+        : `<button class="btn" ${prog.filled < prog.total ? 'disabled' : ''} onclick="submitPrework('${me}')">${prog.filled < prog.total ? `Answer all ${prog.total} questions to submit` : 'Submit pre-work'}</button>`
+      }
+    </div>`;
+
+    html += `</div>`;
+    return html;
+  }
+
+  /* ========================================================================
+     RENDER — PREWORK SUBMITTED CONFIRMATION
+     ======================================================================== */
+
+  function renderPreworkSubmitted() {
+    const me = role;
+    return `
+      ${renderHeader()}
+      <div class="container">
+        <div style="max-width: 640px; margin: 80px auto; text-align: center;">
+          <span class="eyebrow">Submitted</span>
+          <h1>Thank you, ${FOUNDERS[me].name}</h1>
+          <p style="margin-top: 24px; font-size: 17px; color: var(--text-2);">Your pre-work is locked. Your answers will not be visible to ${FOUNDERS[me === 'brett' ? 'cailie' : 'brett'].name} until the coach reveals them during the relevant segment of the session.</p>
+          <div style="margin-top: 40px; display: flex; gap: 12px; justify-content: center;">
+            <button class="btn" onclick="setView('menu')">Back to menu</button>
+            <button class="btn btn-ghost" onclick="setView('prework')">Review my answers</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     RENDER — COACH DASHBOARD
+     ======================================================================== */
+
+  function renderCoachDashboard() {
+    const seg = SEGMENTS.find(s => s.num === data.session.currentSegment);
+    const brettPW = data.prework.brett;
+    const cailiePW = data.prework.cailie;
+    const brettProg = preworkProgress('brett');
+    const cailieProg = preworkProgress('cailie');
+    const exitDone = data.session.exit.signedBrett && data.session.exit.signedCailie;
+
+    let html = renderHeader();
+    html += `<div class="container wide">`;
+    html += renderSyncWarning();
+
+    html += `<div class="coach-grid">`;
+
+    // MAIN
+    html += `<div class="coach-main">`;
+    html += `<div class="coach-segment">
+      <div class="seg-eyebrow">SEGMENT ${data.session.currentSegment} OF ${SEGMENTS.length} · ${seg.minutes} MINUTES</div>
+      <h2>${seg.title}</h2>
+      ${renderCoachSegmentBody(seg)}
+    </div>`;
+
+    // Timer + nav
+    html += `<div class="controls-bar">
+      <button class="btn btn-ghost" onclick="previousSegment()" ${data.session.currentSegment === 1 ? 'disabled' : ''}>← Previous</button>
+      <button class="btn" onclick="advanceSegment()" ${data.session.currentSegment === SEGMENTS.length ? 'disabled' : ''}>Next segment →</button>
+      <div style="margin-left: auto; display: flex; align-items: center; gap: 12px;">
+        <div id="timer-display" class="timer-display" style="font-size: 24px; padding: 4px 0;">00:00</div>
+        <button class="btn btn-ghost btn-sm" onclick="startTimer()">Start</button>
+        <button class="btn btn-ghost btn-sm" onclick="pauseTimer()">Pause</button>
+        <button class="btn btn-ghost btn-sm" onclick="resetTimer()">Reset</button>
+      </div>
+    </div>`;
+
+    html += `</div>`; // coach-main
+
+    // SIDE
+    html += `<div class="coach-side">`;
+    html += `<div class="panel">
+      <div class="panel-title"><span>Pre-Work Status</span></div>
+      <div class="status-row">
+        <span class="label">Brett</span>
+        <span class="value"><span class="status-dot ${brettPW.submitted ? 'ready' : 'pending'}"></span>${brettPW.submitted ? 'SUBMITTED' : `${brettProg.filled}/${brettProg.total}`}</span>
+      </div>
+      <div class="status-row">
+        <span class="label">Cailie</span>
+        <span class="value"><span class="status-dot ${cailiePW.submitted ? 'ready' : 'pending'}"></span>${cailiePW.submitted ? 'SUBMITTED' : `${cailieProg.filled}/${cailieProg.total}`}</span>
+      </div>
+    </div>`;
+
+    html += `<div class="panel">
+      <div class="panel-title"><span>Segments</span></div>
+      <ul class="segment-list">
+        ${SEGMENTS.map(s => `
+          <li class="segment-item ${s.num === data.session.currentSegment ? 'active' : ''} ${s.num < data.session.currentSegment ? 'complete' : ''}" onclick="jumpToSegment(${s.num})">
+            <div class="segment-num">${String(s.num).padStart(2, '0')}</div>
+            <div class="segment-info">
+              <div class="segment-title">${s.title}</div>
+              <div class="segment-time">${s.minutes} min</div>
+            </div>
+          </li>
+        `).join('')}
+      </ul>
+    </div>`;
+
+    html += `<div class="panel">
+      <div class="panel-title"><span>Session Output</span></div>
+      <button class="btn btn-ghost btn-sm" onclick="downloadSummary()" style="width: 100%; margin-bottom: 8px;">Download summary (.md)</button>
+      <button class="btn btn-ghost btn-sm" onclick="resetAll()" style="width: 100%; color: var(--warn); border-color: var(--warn);">⚠ Reset all data</button>
+    </div>`;
+
+    html += `</div>`; // coach-side
+    html += `</div>`; // coach-grid
+    html += `</div>`; // container
+    return html;
+  }
+
+  /* ========================================================================
+     RENDER — COACH SEGMENT BODY
+     ======================================================================== */
+
+  function renderCoachSegmentBody(seg) {
+    if (seg.num === 1) return renderCoachSeg1();
+    if (seg.num === 2) return renderCoachSeg2();
+    if (seg.num === 3) return renderCoachSeg3();
+    if (seg.num === 4) return renderCoachSeg4();
+    if (seg.num === 5) return renderCoachSeg5();
+    if (seg.num === 6) return renderCoachSeg6();
+    if (seg.num === 7) return renderCoachSeg7();
+    if (seg.num === 8) return renderCoachSeg8();
+    return '';
+  }
+
+  function renderCoachSeg1() {
+    return `
+      <p>Display the three operating rules on screen and read each aloud. Ask both founders to verbally confirm acceptance before proceeding.</p>
+      <div class="facilitation-block">
+        <div class="label">Read aloud — three operating rules</div>
+        <ul>
+          <li>No defending. No reframing the other person's words. If you feel the urge to defend, say "I feel defensive" instead.</li>
+          <li>The default outcome of this session is NOT "keep going." There is no path of least resistance available today.</li>
+          <li>By the end of two hours, one of three exits must be chosen. Drifting is not an exit.</li>
+        </ul>
+      </div>
+      <div class="facilitation-block">
+        <div class="label">Read aloud — three named exits</div>
+        <ul>
+          <li><strong>Exit A:</strong> Commit to rebuild together under a new structure.</li>
+          <li><strong>Exit B:</strong> Agree, with no acrimony, not to rebuild together.</li>
+          <li><strong>Exit C:</strong> Name the exact missing information — and the deadline by which it will be obtained — that prevents a decision today.</li>
+        </ul>
+      </div>
+    `;
+  }
+
+  function renderCoachSeg2() {
+    const revealed = !!data.session.reveals['honest-read'];
+    const headlineQs = [4, 5, 13];
+    const labels = {
+      4: 'Single biggest shared mistake (Q4)',
+      5: 'Unsaid grievance (Q5)',
+      13: 'What I want to be famous for in 5 years (Q13)'
+    };
+
+    let html = `
+      <p>Each founder reads aloud, uninterrupted, their three headline pre-work answers. Six minutes each. Then four minutes of <em>response only</em> — listening partner says what they heard, not what they think. Mute speaker if either slips into justification or defence.</p>
+      <div class="controls-bar">
+        <button class="btn ${revealed ? 'btn-ghost' : ''}" onclick="toggleReveal('honest-read')">
+          ${revealed ? '✓ Revealed — Click to hide from founders' : 'Reveal answers to both founders'}
+        </button>
+      </div>
+    `;
+
+    if (revealed) {
+      headlineQs.forEach(qnum => {
+        const bAns = data.prework.brett.answers['q' + qnum] || '';
+        const cAns = data.prework.cailie.answers['q' + qnum] || '';
+        html += `<div class="reveal-pair">
+          <div class="reveal-card brett">
+            <div class="author">Brett — ${labels[qnum]}</div>
+            <div class="answer ${bAns ? '' : 'empty'}">${bAns ? escapeHtml(bAns) : 'No answer submitted.'}</div>
+          </div>
+          <div class="reveal-card cailie">
+            <div class="author">Cailie — ${labels[qnum]}</div>
+            <div class="answer ${cAns ? '' : 'empty'}">${cAns ? escapeHtml(cAns) : 'No answer submitted.'}</div>
+          </div>
+        </div>`;
+      });
+    } else {
+      html += `<div class="note">Answers are hidden from founders until you click reveal. You can preview them below in your coach view only.</div>`;
+      headlineQs.forEach(qnum => {
+        const bAns = data.prework.brett.answers['q' + qnum] || '';
+        const cAns = data.prework.cailie.answers['q' + qnum] || '';
+        html += `<div class="reveal-pair">
+          <div class="reveal-card brett">
+            <div class="author">Brett (coach-only preview) — ${labels[qnum]}</div>
+            <div class="answer ${bAns ? '' : 'empty'}">${bAns ? escapeHtml(bAns) : 'No answer submitted.'}</div>
+          </div>
+          <div class="reveal-card cailie">
+            <div class="author">Cailie (coach-only preview) — ${labels[qnum]}</div>
+            <div class="answer ${cAns ? '' : 'empty'}">${cAns ? escapeHtml(cAns) : 'No answer submitted.'}</div>
+          </div>
+        </div>`;
+      });
+    }
+
+    return html;
+  }
+
+  function renderCoachSeg3() {
+    return `
+      <p>Display the two surviving-agency archetypes. There is no viable middle. Force a debate on which archetype Content Creatures would become, and which of them actually wants to run that.</p>
+      <div class="facilitation-block">
+        <div class="label">Two archetypes — display & discuss</div>
+        <ul>
+          <li><strong>Archetype A — Volume Factory:</strong> High-volume AI-augmented content factories operating at scale and at margin.</li>
+          <li><strong>Archetype B — Lean Strategic Consultancy:</strong> Trading on taste, editorial judgment, and upstream advisory work.</li>
+        </ul>
+      </div>
+      <div class="facilitation-block">
+        <div class="label">First debate question (5 min)</div>
+        <p>If Content Creatures continued in any form, which archetype would it become — and which of you actually wants to run that?</p>
+        <p style="margin-top: 8px; font-size: 13px;"><em>No "bit of both" answers permitted. Challenge any middle-ground reply.</em></p>
+      </div>
+      <div class="facilitation-block">
+        <div class="label">Second debate question (10 min)</div>
+        <p>Brett's "taste gap" thesis depends on someone in the partnership being the chief editorial voice in front of clients. Is that one person, two people, or neither?</p>
+      </div>
+    `;
+  }
+
+  function renderCoachSeg4() {
+    const bAns = data.session.brett.famousForLocked ? data.session.brett.famousFor : null;
+    const cAns = data.session.cailie.famousForLocked ? data.session.cailie.famousFor : null;
+    const revealed = !!data.session.reveals['famous-for'];
+    const bothLocked = data.session.brett.famousForLocked && data.session.cailie.famousForLocked;
+
+    let html = `
+      <p>Each founder types into their private field, in one sentence: <em>"In five years, when someone introduces me at a conference, what do I want them to say I do?"</em> When both have locked their answers, trigger the simultaneous reveal countdown.</p>
+      <div class="panel" style="background: var(--ink); margin-top: 16px;">
+        <div class="panel-title"><span>Lock Status</span></div>
+        <div class="status-row">
+          <span class="label">Brett</span>
+          <span class="value"><span class="status-dot ${data.session.brett.famousForLocked ? 'ready' : 'pending'}"></span>${data.session.brett.famousForLocked ? 'LOCKED' : 'TYPING...'}</span>
+        </div>
+        <div class="status-row">
+          <span class="label">Cailie</span>
+          <span class="value"><span class="status-dot ${data.session.cailie.famousForLocked ? 'ready' : 'pending'}"></span>${data.session.cailie.famousForLocked ? 'LOCKED' : 'TYPING...'}</span>
+        </div>
+      </div>
+      <div class="controls-bar">
+        <button class="btn" ${(!bothLocked || revealed) ? 'disabled' : ''} onclick="triggerCountdown('famous-for')">
+          ${revealed ? '✓ Already revealed' : bothLocked ? 'Trigger simultaneous reveal countdown' : 'Waiting for both founders to lock'}
+        </button>
+      </div>
+    `;
+
+    if (revealed) {
+      html += `<div class="reveal-pair">
+        <div class="reveal-card brett">
+          <div class="author">Brett — Famous for</div>
+          <div class="answer ${data.session.brett.famousFor ? '' : 'empty'}">${data.session.brett.famousFor ? escapeHtml(data.session.brett.famousFor) : 'No answer.'}</div>
+        </div>
+        <div class="reveal-card cailie">
+          <div class="author">Cailie — Famous for</div>
+          <div class="answer ${data.session.cailie.famousFor ? '' : 'empty'}">${data.session.cailie.famousFor ? escapeHtml(data.session.cailie.famousFor) : 'No answer.'}</div>
+        </div>
+      </div>`;
+
+      html += `<div class="facilitation-block">
+        <div class="label">Three questions for each founder (10 min each)</div>
+        <ul>
+          <li>Does the rebuild we are debating today move you toward that sentence or away from it?</li>
+          <li>If you got everything you wanted in this rebuild, would the sentence change?</li>
+          <li>If the answer is "away from," what are you actually doing in this conversation?</li>
+        </ul>
+        <p style="margin-top: 12px; font-style: italic; color: var(--text-3);">This is the segment that most often produces an honest separation. Do not soften it.</p>
+      </div>`;
+    }
+
+    return html;
+  }
+
+  function renderCoachSeg5() {
+    const revealed = !!data.session.reveals['nonneg'];
+    const bothLocked = data.session.brett.nonnegLocked && data.session.cailie.nonnegLocked;
+
+    let html = `
+      <p>Each founder fills in their non-negotiable floor in each column. Not aspiration — floor. Below this, no rebuild is worth doing.</p>
+      <div class="panel" style="background: var(--ink); margin-top: 16px;">
+        <div class="panel-title"><span>Lock Status</span></div>
+        <div class="status-row">
+          <span class="label">Brett</span>
+          <span class="value"><span class="status-dot ${data.session.brett.nonnegLocked ? 'ready' : 'pending'}"></span>${data.session.brett.nonnegLocked ? 'LOCKED' : 'TYPING...'}</span>
+        </div>
+        <div class="status-row">
+          <span class="label">Cailie</span>
+          <span class="value"><span class="status-dot ${data.session.cailie.nonnegLocked ? 'ready' : 'pending'}"></span>${data.session.cailie.nonnegLocked ? 'LOCKED' : 'TYPING...'}</span>
+        </div>
+      </div>
+      <div class="controls-bar">
+        <button class="btn" ${(!bothLocked) ? 'disabled' : ''} onclick="toggleReveal('nonneg')">
+          ${revealed ? '✓ Revealed — Click to hide' : bothLocked ? 'Reveal both grids side-by-side' : 'Waiting for both founders to lock'}
+        </button>
+      </div>
+    `;
+
+    if (revealed) {
+      html += `<div class="nonneg-grid">
+        <div class="nonneg-cell header">Dimension</div>
+        <div class="nonneg-cell header brett">Brett</div>
+        <div class="nonneg-cell header cailie">Cailie</div>
+        ${NONNEG_DIMS.map(d => {
+          const bVal = data.session.brett.nonneg[d.key] || '';
+          const cVal = data.session.cailie.nonneg[d.key] || '';
+          const div = divergent(bVal, cVal);
+          return `
+            <div class="nonneg-cell label">${d.label}</div>
+            <div class="nonneg-cell ${div ? 'diverge' : ''}"><div class="value ${bVal ? '' : 'empty'}">${bVal ? escapeHtml(bVal) : '(blank)'}</div></div>
+            <div class="nonneg-cell ${div ? 'diverge' : ''}"><div class="value ${cVal ? '' : 'empty'}">${cVal ? escapeHtml(cVal) : '(blank)'}</div></div>
+          `;
+        }).join('')}
+      </div>
+      <p style="margin-top: 16px; color: var(--text-3); font-size: 13px;">Divergences highlighted in red. Five minutes of debate: are the divergences reconcilable or structural?</p>`;
+    }
+
+    return html;
+  }
+
+  function renderCoachSeg6() {
+    const revealed = !!data.session.reveals['ip'];
+    const bothLocked = data.session.brett.ipLocked && data.session.cailie.ipLocked;
+
+    let html = `
+      <p>For each of the four assets, each founder records (i) what they believe it's worth, (ii) what they personally contributed, (iii) what they want to do with it: take, share, retire, or sell.</p>
+      <div class="panel" style="background: var(--ink); margin-top: 16px;">
+        <div class="panel-title"><span>Lock Status</span></div>
+        <div class="status-row">
+          <span class="label">Brett</span>
+          <span class="value"><span class="status-dot ${data.session.brett.ipLocked ? 'ready' : 'pending'}"></span>${data.session.brett.ipLocked ? 'LOCKED' : 'TYPING...'}</span>
+        </div>
+        <div class="status-row">
+          <span class="label">Cailie</span>
+          <span class="value"><span class="status-dot ${data.session.cailie.ipLocked ? 'ready' : 'pending'}"></span>${data.session.cailie.ipLocked ? 'LOCKED' : 'TYPING...'}</span>
+        </div>
+      </div>
+      <div class="controls-bar">
+        <button class="btn" ${(!bothLocked) ? 'disabled' : ''} onclick="toggleReveal('ip')">
+          ${revealed ? '✓ Revealed — Click to hide' : bothLocked ? 'Reveal asset comparisons' : 'Waiting for both founders to lock'}
+        </button>
+      </div>
+    `;
+
+    if (revealed) {
+      IP_ASSETS.forEach(asset => {
+        const b = data.session.brett.ip[asset.key];
+        const c = data.session.cailie.ip[asset.key];
+        const intentConflict = b.intent && c.intent && b.intent !== c.intent;
+        html += `<div class="ip-card">
+          <h4>${asset.label}</h4>
+          ${intentConflict ? `<div class="ip-conflict-flag">⚠ Intent conflict: ${escapeHtml(b.intent)} vs ${escapeHtml(c.intent)}</div>` : ''}
+          <div class="ip-grid" style="margin-top: 16px;">
+            <div class="ip-side brett">
+              <div class="author">Brett</div>
+              <div class="ip-field"><div class="ip-label">Value</div><div class="ip-value ${b.value ? '' : 'empty'}">${b.value ? escapeHtml(b.value) : '(blank)'}</div></div>
+              <div class="ip-field"><div class="ip-label">Contribution</div><div class="ip-value ${b.contribution ? '' : 'empty'}">${b.contribution ? escapeHtml(b.contribution) : '(blank)'}</div></div>
+              <div class="ip-field"><div class="ip-label">Intent</div><div class="ip-value ${b.intent ? '' : 'empty'}">${b.intent ? escapeHtml(b.intent) : '(blank)'}</div></div>
+            </div>
+            <div class="ip-side cailie">
+              <div class="author">Cailie</div>
+              <div class="ip-field"><div class="ip-label">Value</div><div class="ip-value ${c.value ? '' : 'empty'}">${c.value ? escapeHtml(c.value) : '(blank)'}</div></div>
+              <div class="ip-field"><div class="ip-label">Contribution</div><div class="ip-value ${c.contribution ? '' : 'empty'}">${c.contribution ? escapeHtml(c.contribution) : '(blank)'}</div></div>
+              <div class="ip-field"><div class="ip-label">Intent</div><div class="ip-value ${c.intent ? '' : 'empty'}">${c.intent ? escapeHtml(c.intent) : '(blank)'}</div></div>
+            </div>
+          </div>
+        </div>`;
+      });
+      html += `<p style="margin-top: 16px; color: var(--text-3); font-size: 13px;">Where intents conflict, name it: <em>"Is this resolvable in this room, or does it need a lawyer?"</em></p>`;
+    }
+
+    return html;
+  }
+
+  function renderCoachSeg7() {
+    const bothLocked = data.session.brett.scoresLocked && data.session.cailie.scoresLocked;
+    const revealed = !!data.session.reveals['discern'];
+    const meets = scoresMeetThreshold();
+    const bs = data.session.brett.scores;
+    const cs = data.session.cailie.scores;
+
+    let html = `
+      <p>Each founder enters two private numbers: energy to rebuild (1–10), and confidence the rebuild would succeed (1–10). On the count of three, all four scores reveal simultaneously. Threshold: <strong>both founders ≥ 7 on both dimensions</strong>. Three sevens and a six is not enough.</p>
+      <div class="panel" style="background: var(--ink); margin-top: 16px;">
+        <div class="panel-title"><span>Lock Status</span></div>
+        <div class="status-row">
+          <span class="label">Brett</span>
+          <span class="value"><span class="status-dot ${data.session.brett.scoresLocked ? 'ready' : 'pending'}"></span>${data.session.brett.scoresLocked ? 'LOCKED' : 'ENTERING...'}</span>
+        </div>
+        <div class="status-row">
+          <span class="label">Cailie</span>
+          <span class="value"><span class="status-dot ${data.session.cailie.scoresLocked ? 'ready' : 'pending'}"></span>${data.session.cailie.scoresLocked ? 'LOCKED' : 'ENTERING...'}</span>
+        </div>
+      </div>
+      <div class="controls-bar">
+        <button class="btn" ${(!bothLocked || revealed) ? 'disabled' : ''} onclick="triggerCountdown('discern')">
+          ${revealed ? '✓ Already revealed' : bothLocked ? 'Trigger simultaneous reveal countdown' : 'Waiting for both founders to lock'}
+        </button>
+      </div>
+    `;
+
+    if (revealed) {
+      const scoreClass = (s) => s === null ? 'empty' : (s >= 7 ? 'meets' : 'below');
+      html += `<div class="score-grid">
+        <div class="score-card brett">
+          <div class="author">Brett</div>
+          <div class="score-pair">
+            <div class="score-block">
+              <div class="score-label">Energy</div>
+              <div class="score-value ${scoreClass(bs.energy)}">${bs.energy ?? '—'}</div>
+            </div>
+            <div class="score-block">
+              <div class="score-label">Confidence</div>
+              <div class="score-value ${scoreClass(bs.confidence)}">${bs.confidence ?? '—'}</div>
+            </div>
+          </div>
+        </div>
+        <div class="score-card cailie">
+          <div class="author">Cailie</div>
+          <div class="score-pair">
+            <div class="score-block">
+              <div class="score-label">Energy</div>
+              <div class="score-value ${scoreClass(cs.energy)}">${cs.energy ?? '—'}</div>
+            </div>
+            <div class="score-block">
+              <div class="score-label">Confidence</div>
+              <div class="score-value ${scoreClass(cs.confidence)}">${cs.confidence ?? '—'}</div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+      if (meets === true) {
+        html += `<div class="score-verdict pass">
+          <h3>Threshold met</h3>
+          <p>Both founders scored 7+ on both dimensions. A joint rebuild path is on the table. Proceed to Exit A, B, or C based on the founders' choice.</p>
+        </div>`;
+      } else if (meets === false) {
+        html += `<div class="score-verdict fail">
+          <h3>Threshold not met</h3>
+          <p>One or both scores fell below 7. The joint rebuild path is closed. Exit A is no longer available. The conversation moves to Exit B or Exit C.</p>
+        </div>`;
+      }
+    }
+
+    return html;
+  }
+
+  function renderCoachSeg8() {
+    const meets = scoresMeetThreshold();
+    const exitAAvailable = meets === true;
+    const selected = data.session.exit.type;
+    const signedB = data.session.exit.signedBrett;
+    const signedC = data.session.exit.signedCailie;
+
+    let html = `
+      <p>Based on the 7/10 test, the founders commit to one of the available exits. Both founders type their full name as a digital signature before the call ends.</p>
+      <div class="exit-grid">
+        <div class="exit-card ${selected === 'A' ? 'selected' : ''} ${!exitAAvailable ? 'disabled' : ''}" onclick="${exitAAvailable ? `setExitType('A')` : ''}">
+          <div class="exit-tag ${!exitAAvailable ? 'locked' : ''}">${!exitAAvailable ? 'LOCKED' : 'EXIT A'}</div>
+          <h3>Rebuild together</h3>
+          <p>Name the new entity's working title, the two top operational decisions for the next 14 days, and the date of the next session.</p>
+        </div>
+        <div class="exit-card ${selected === 'B' ? 'selected' : ''}" onclick="setExitType('B')">
+          <div class="exit-tag">EXIT B</div>
+          <h3>Do not rebuild together</h3>
+          <p>Name the wind-down completion date, the principles for dividing the four IP assets, and the working title of each founder's next chapter.</p>
+        </div>
+        <div class="exit-card ${selected === 'C' ? 'selected' : ''}" onclick="setExitType('C')">
+          <div class="exit-tag">EXIT C</div>
+          <h3>Decide later</h3>
+          <p>Name the single piece of missing information, the person responsible for getting it, and the calendar date by which it will be answered (max 14 days).</p>
+        </div>
+      </div>
+    `;
+
+    if (selected) {
+      html += renderExitDetail(selected);
+    }
+
+    if (signedB && signedC) {
+      html += `<div class="panel" style="margin-top: 24px; border-color: var(--ok);">
+        <div class="panel-title"><span>Session Complete</span></div>
+        <p style="color: var(--ok);"><strong>Both founders have signed.</strong> Decision recorded at ${formatDate(data.session.exit.signedAt)}.</p>
+        <button class="btn" style="margin-top: 16px;" onclick="downloadSummary()">Download full session record</button>
+      </div>`;
+    }
+
+    return html;
+  }
+
+  function renderExitDetail(type) {
+    const fields = data.session.exit.fields;
+    const fieldDefs = {
+      A: [
+        { key: 'entity_name', label: 'Working title of the new entity' },
+        { key: 'decision_1', label: 'Top operational decision #1 (next 14 days)' },
+        { key: 'decision_2', label: 'Top operational decision #2 (next 14 days)' },
+        { key: 'next_session', label: 'Date of next session' }
+      ],
+      B: [
+        { key: 'winddown_date', label: 'Wind-down formal completion date' },
+        { key: 'ip_principles', label: 'Principles for dividing the four IP assets', tall: true },
+        { key: 'brett_chapter', label: "Brett's next chapter (working title)" },
+        { key: 'cailie_chapter', label: "Cailie's next chapter (working title)" }
+      ],
+      C: [
+        { key: 'missing_info', label: 'Single piece of missing information', tall: true },
+        { key: 'responsible', label: 'Who is responsible for getting it' },
+        { key: 'deadline', label: 'Calendar date the answer is due (max 14 days)' }
+      ]
+    };
+
+    let html = `<div class="exit-detail-panel">
+      <h3>Exit ${type} — required fields</h3>
+      <p style="margin-bottom: 24px;">Fill in each field below, then both founders sign.</p>
+    `;
+
+    fieldDefs[type].forEach(f => {
+      const val = fields[f.key] || '';
+      const id = `exit-${f.key}`;
+      html += `<div class="question">
+        <div class="question-label"><span>${escapeHtml(f.label)}</span></div>
+        <textarea id="${id}" class="${f.tall ? 'tall' : 'short'}" placeholder="Type here...">${escapeHtml(val)}</textarea>
+      </div>`;
+    });
+
+    html += `<div class="signature-row">
+      <div>
+        <div class="question-label" style="margin-bottom: 8px;"><span>Brett — sign by typing your full name</span></div>
+        <input type="text" id="sign-brett" value="${escapeHtml(data.session.exit.signedBrett || '')}" placeholder="Brett Davey">
+      </div>
+      <div>
+        <div class="question-label" style="margin-bottom: 8px;"><span>Cailie — sign by typing your full name</span></div>
+        <input type="text" id="sign-cailie" value="${escapeHtml(data.session.exit.signedCailie || '')}" placeholder="Cailie Dimmock">
+      </div>
+    </div>`;
+
+    html += `</div>`;
+    return html;
+  }
+
+  /* ========================================================================
+     RENDER — FOUNDER SESSION VIEW
+     ======================================================================== */
+
+  function renderFounderSession() {
+    const seg = SEGMENTS.find(s => s.num === data.session.currentSegment);
+    let html = renderHeader();
+    html += `<div class="container">`;
+    html += `<button class="btn btn-ghost btn-sm" onclick="setView('menu')" style="margin-bottom: 24px;">← Back to menu</button>`;
+    html += `<span class="eyebrow">Segment ${seg.num} of ${SEGMENTS.length} · ${seg.minutes} min</span>`;
+    html += `<h1>${seg.title}</h1>`;
+    html += renderFounderSegmentBody(seg);
+    html += `</div>`;
+    return html;
+  }
+
+  function renderFounderSegmentBody(seg) {
+    if (seg.num === 1) return renderFounderSeg1();
+    if (seg.num === 2) return renderFounderSeg2();
+    if (seg.num === 3) return renderFounderSeg3();
+    if (seg.num === 4) return renderFounderSeg4();
+    if (seg.num === 5) return renderFounderSeg5();
+    if (seg.num === 6) return renderFounderSeg6();
+    if (seg.num === 7) return renderFounderSeg7();
+    if (seg.num === 8) return renderFounderSeg8();
+    return '';
+  }
+
+  function renderFounderSeg1() {
+    return `
+      <p style="margin: 24px 0; font-size: 17px;">Your coach is reading the operating rules and the three named exits. Listen and confirm verbally when asked.</p>
+      <div class="facilitation-block">
+        <div class="label">Three operating rules</div>
+        <ul>
+          <li>No defending. If you feel the urge to defend, say "I feel defensive" instead.</li>
+          <li>The default outcome of this session is NOT "keep going."</li>
+          <li>By the end, one of three exits must be chosen. Drifting is not an exit.</li>
+        </ul>
+      </div>
+      <div class="facilitation-block">
+        <div class="label">Three named exits</div>
+        <ul>
+          <li><strong>A:</strong> Rebuild together under a new structure.</li>
+          <li><strong>B:</strong> Agree not to rebuild together.</li>
+          <li><strong>C:</strong> Define the exact missing information and a deadline.</li>
+        </ul>
+      </div>
+    `;
+  }
+
+  function renderFounderSeg2() {
+    const me = role;
+    const other = me === 'brett' ? 'cailie' : 'brett';
+    const revealed = !!data.session.reveals['honest-read'];
+    const headlineQs = [4, 5, 13];
+    const labels = {
+      4: 'Single biggest shared mistake (Q4)',
+      5: 'Unsaid grievance (Q5)',
+      13: 'What I want to be famous for in 5 years (Q13)'
+    };
+
+    if (!revealed) {
+      return `
+        <div class="waiting-card">
+          <h3>Holding for reveal</h3>
+          <p>Your coach will reveal the headline pre-work answers when both founders are ready. Listen for instructions.</p>
+          <div class="pulse"></div>
+        </div>
+      `;
+    }
+
+    let html = `<p style="margin: 16px 0 24px;">Read aloud, six minutes each. Then four minutes of response only — say what you heard, not what you think about it.</p>`;
+    headlineQs.forEach(qnum => {
+      const myAns = data.prework[me].answers['q' + qnum] || '';
+      const otherAns = data.prework[other].answers['q' + qnum] || '';
+      html += `<div class="reveal-pair">
+        <div class="reveal-card ${me}">
+          <div class="author">You — ${labels[qnum]}</div>
+          <div class="answer ${myAns ? '' : 'empty'}">${myAns ? escapeHtml(myAns) : 'No answer submitted.'}</div>
+        </div>
+        <div class="reveal-card ${other}">
+          <div class="author">${FOUNDERS[other].name} — ${labels[qnum]}</div>
+          <div class="answer ${otherAns ? '' : 'empty'}">${otherAns ? escapeHtml(otherAns) : 'No answer submitted.'}</div>
+        </div>
+      </div>`;
+    });
+    return html;
+  }
+
+  function renderFounderSeg3() {
+    return `
+      <p style="margin: 24px 0; font-size: 17px;">No inputs this segment. Listen and engage in the debate.</p>
+      <div class="facilitation-block">
+        <div class="label">The two archetypes</div>
+        <ul>
+          <li><strong>A — Volume Factory:</strong> High-volume AI-augmented content factories at scale and margin.</li>
+          <li><strong>B — Lean Strategic Consultancy:</strong> Trading on taste, editorial judgment, upstream advisory.</li>
+        </ul>
+        <p style="margin-top: 8px; font-style: italic;">There is no viable middle.</p>
+      </div>
+      <div class="facilitation-block">
+        <div class="label">Debate questions</div>
+        <ul>
+          <li>If Content Creatures continued in any form, which archetype would it become — and which of you wants to run that?</li>
+          <li>Brett's "taste gap" thesis depends on someone being the chief editorial voice. Is that one person, two, or neither?</li>
+        </ul>
+      </div>
+    `;
+  }
+
+  function renderFounderSeg4() {
+    const me = role;
+    const myData = data.session[me];
+    const locked = myData.famousForLocked;
+    const revealed = !!data.session.reveals['famous-for'];
+
+    if (revealed) {
+      const other = me === 'brett' ? 'cailie' : 'brett';
+      return `
+        <div class="reveal-pair">
+          <div class="reveal-card ${me}">
+            <div class="author">You — Famous for</div>
+            <div class="answer">${escapeHtml(myData.famousFor || '(no answer)')}</div>
+          </div>
+          <div class="reveal-card ${other}">
+            <div class="author">${FOUNDERS[other].name} — Famous for</div>
+            <div class="answer">${escapeHtml(data.session[other].famousFor || '(no answer)')}</div>
+          </div>
+        </div>
+        <div class="facilitation-block" style="margin-top: 24px;">
+          <div class="label">Three questions your coach will ask you</div>
+          <ul>
+            <li>Does the rebuild we are debating today move you toward that sentence or away from it?</li>
+            <li>If you got everything you wanted in this rebuild, would the sentence change?</li>
+            <li>If "away from" — what are you actually doing in this conversation?</li>
+          </ul>
+        </div>
+      `;
+    }
+
+    return `
+      <p style="margin: 16px 0 24px;">Type your one-sentence answer in private. Lock it when ready. Your answer is not visible to ${FOUNDERS[me === 'brett' ? 'cailie' : 'brett'].name} until the coach triggers the countdown.</p>
+      <div class="input-block">
+        <h4>In five years, what do I want to be famous for?</h4>
+        <div class="help">One sentence. "When someone introduces me at a conference, I want them to say I do..."</div>
+        <textarea id="famous-for-input" ${locked ? 'readonly' : ''} placeholder="Type your one-sentence answer...">${escapeHtml(myData.famousFor)}</textarea>
+        <div class="save-indicator"></div>
+        <div style="margin-top: 16px;">
+          ${locked
+            ? `<button class="btn btn-ghost" onclick="unlockField('${me}', 'famousFor')">Unlock to edit</button>`
+            : `<button class="btn" onclick="lockField('${me}', 'famousFor')" ${!myData.famousFor ? 'disabled' : ''}>Lock my answer</button>`
+          }
+        </div>
+      </div>
+      <div class="note">
+        <span class="status-dot ${data.session[me === 'brett' ? 'cailie' : 'brett'].famousForLocked ? 'ready' : 'pending'}"></span>
+        ${FOUNDERS[me === 'brett' ? 'cailie' : 'brett'].name} is ${data.session[me === 'brett' ? 'cailie' : 'brett'].famousForLocked ? 'locked and ready' : 'still typing'}.
+      </div>
+    `;
+  }
+
+  function renderFounderSeg5() {
+    const me = role;
+    const myData = data.session[me];
+    const locked = myData.nonnegLocked;
+    const revealed = !!data.session.reveals['nonneg'];
+    const other = me === 'brett' ? 'cailie' : 'brett';
+
+    if (revealed) {
+      let html = `<p style="margin: 16px 0 24px;">Your floors compared side by side. Divergences are highlighted.</p>`;
+      html += `<div class="nonneg-grid">
+        <div class="nonneg-cell header">Dimension</div>
+        <div class="nonneg-cell header brett">Brett</div>
+        <div class="nonneg-cell header cailie">Cailie</div>
+        ${NONNEG_DIMS.map(d => {
+          const bVal = data.session.brett.nonneg[d.key] || '';
+          const cVal = data.session.cailie.nonneg[d.key] || '';
+          const div = divergent(bVal, cVal);
+          return `
+            <div class="nonneg-cell label">${d.label}</div>
+            <div class="nonneg-cell ${div ? 'diverge' : ''}"><div class="value ${bVal ? '' : 'empty'}">${bVal ? escapeHtml(bVal) : '(blank)'}</div></div>
+            <div class="nonneg-cell ${div ? 'diverge' : ''}"><div class="value ${cVal ? '' : 'empty'}">${cVal ? escapeHtml(cVal) : '(blank)'}</div></div>
+          `;
+        }).join('')}
+      </div>`;
+      return html;
+    }
+
+    let html = `<p style="margin: 16px 0 24px;">Fill in your floor in each column. Not aspiration — floor. Below this, no rebuild is worth doing.</p>`;
+    html += `<div class="nonneg-input-grid">`;
+    NONNEG_DIMS.forEach(d => {
+      const val = myData.nonneg[d.key] || '';
+      html += `<div class="input-block">
+        <h4>${d.label}</h4>
+        <div class="help">${d.prompt}</div>
+        <textarea id="nonneg-${d.key}" class="short" ${locked ? 'readonly' : ''} placeholder="Your floor...">${escapeHtml(val)}</textarea>
+        <div class="save-indicator"></div>
+      </div>`;
+    });
+    html += `</div>`;
+    html += `<div style="margin-top: 24px;">
+      ${locked
+        ? `<button class="btn btn-ghost" onclick="unlockField('${me}', 'nonneg')">Unlock to edit</button>`
+        : `<button class="btn" onclick="lockField('${me}', 'nonneg')">Lock my answers</button>`
+      }
+    </div>`;
+    html += `<div class="note" style="margin-top: 16px;">
+      <span class="status-dot ${data.session[other].nonnegLocked ? 'ready' : 'pending'}"></span>
+      ${FOUNDERS[other].name} is ${data.session[other].nonnegLocked ? 'locked and ready' : 'still filling in'}.
+    </div>`;
+    return html;
+  }
+
+  function renderFounderSeg6() {
+    const me = role;
+    const myData = data.session[me];
+    const locked = myData.ipLocked;
+    const revealed = !!data.session.reveals['ip'];
+    const other = me === 'brett' ? 'cailie' : 'brett';
+
+    if (revealed) {
+      let html = `<p style="margin: 16px 0 24px;">Your asset breakdowns compared. Conflicts in intent are flagged.</p>`;
+      IP_ASSETS.forEach(asset => {
+        const b = data.session.brett.ip[asset.key];
+        const c = data.session.cailie.ip[asset.key];
+        const intentConflict = b.intent && c.intent && b.intent !== c.intent;
+        html += `<div class="ip-card">
+          <h4>${asset.label}</h4>
+          ${intentConflict ? `<div class="ip-conflict-flag">⚠ Intent conflict: ${escapeHtml(b.intent)} vs ${escapeHtml(c.intent)}</div>` : ''}
+          <div class="ip-grid" style="margin-top: 16px;">
+            <div class="ip-side brett">
+              <div class="author">Brett</div>
+              <div class="ip-field"><div class="ip-label">Value</div><div class="ip-value ${b.value ? '' : 'empty'}">${b.value ? escapeHtml(b.value) : '(blank)'}</div></div>
+              <div class="ip-field"><div class="ip-label">Contribution</div><div class="ip-value ${b.contribution ? '' : 'empty'}">${b.contribution ? escapeHtml(b.contribution) : '(blank)'}</div></div>
+              <div class="ip-field"><div class="ip-label">Intent</div><div class="ip-value ${b.intent ? '' : 'empty'}">${b.intent ? escapeHtml(b.intent) : '(blank)'}</div></div>
+            </div>
+            <div class="ip-side cailie">
+              <div class="author">Cailie</div>
+              <div class="ip-field"><div class="ip-label">Value</div><div class="ip-value ${c.value ? '' : 'empty'}">${c.value ? escapeHtml(c.value) : '(blank)'}</div></div>
+              <div class="ip-field"><div class="ip-label">Contribution</div><div class="ip-value ${c.contribution ? '' : 'empty'}">${c.contribution ? escapeHtml(c.contribution) : '(blank)'}</div></div>
+              <div class="ip-field"><div class="ip-label">Intent</div><div class="ip-value ${c.intent ? '' : 'empty'}">${c.intent ? escapeHtml(c.intent) : '(blank)'}</div></div>
+            </div>
+          </div>
+        </div>`;
+      });
+      return html;
+    }
+
+    let html = `<p style="margin: 16px 0 24px;">For each asset, write what you believe it's worth, what you personally contributed, and what you want to do with it. Take, share, retire, or sell.</p>`;
+    IP_ASSETS.forEach(asset => {
+      const d = myData.ip[asset.key];
+      html += `<div class="input-block">
+        <h4>${asset.label}</h4>
+        <div class="ip-input-grid">
+          <div>
+            <div class="question-label" style="margin-bottom: 6px;"><span>Value (cash or strategic terms)</span></div>
+            <textarea id="ip-${asset.key}-value" class="short" ${locked ? 'readonly' : ''} placeholder="What it's worth...">${escapeHtml(d.value)}</textarea>
+          </div>
+          <div>
+            <div class="question-label" style="margin-bottom: 6px;"><span>Your personal contribution</span></div>
+            <textarea id="ip-${asset.key}-contribution" class="short" ${locked ? 'readonly' : ''} placeholder="What you contributed...">${escapeHtml(d.contribution)}</textarea>
+          </div>
+          <div>
+            <div class="question-label" style="margin-bottom: 6px;"><span>Intent: take / share / retire / sell</span></div>
+            <textarea id="ip-${asset.key}-intent" class="short" ${locked ? 'readonly' : ''} placeholder="What you want done with it...">${escapeHtml(d.intent)}</textarea>
+          </div>
+        </div>
+        <div class="save-indicator"></div>
+      </div>`;
+    });
+    html += `<div style="margin-top: 24px;">
+      ${locked
+        ? `<button class="btn btn-ghost" onclick="unlockField('${me}', 'ip')">Unlock to edit</button>`
+        : `<button class="btn" onclick="lockField('${me}', 'ip')">Lock my answers</button>`
+      }
+    </div>`;
+    html += `<div class="note" style="margin-top: 16px;">
+      <span class="status-dot ${data.session[other].ipLocked ? 'ready' : 'pending'}"></span>
+      ${FOUNDERS[other].name} is ${data.session[other].ipLocked ? 'locked and ready' : 'still filling in'}.
+    </div>`;
+    return html;
+  }
+
+  function renderFounderSeg7() {
+    const me = role;
+    const myData = data.session[me];
+    const locked = myData.scoresLocked;
+    const revealed = !!data.session.reveals['discern'];
+    const other = me === 'brett' ? 'cailie' : 'brett';
+
+    if (revealed) {
+      const bs = data.session.brett.scores;
+      const cs = data.session.cailie.scores;
+      const meets = scoresMeetThreshold();
+      const scoreClass = (s) => s === null ? 'empty' : (s >= 7 ? 'meets' : 'below');
+
+      let html = `<p style="margin: 16px 0 24px;">All four scores revealed.</p>`;
+      html += `<div class="score-grid">
+        <div class="score-card brett">
+          <div class="author">Brett</div>
+          <div class="score-pair">
+            <div class="score-block">
+              <div class="score-label">Energy</div>
+              <div class="score-value ${scoreClass(bs.energy)}">${bs.energy ?? '—'}</div>
+            </div>
+            <div class="score-block">
+              <div class="score-label">Confidence</div>
+              <div class="score-value ${scoreClass(bs.confidence)}">${bs.confidence ?? '—'}</div>
+            </div>
+          </div>
+        </div>
+        <div class="score-card cailie">
+          <div class="author">Cailie</div>
+          <div class="score-pair">
+            <div class="score-block">
+              <div class="score-label">Energy</div>
+              <div class="score-value ${scoreClass(cs.energy)}">${cs.energy ?? '—'}</div>
+            </div>
+            <div class="score-block">
+              <div class="score-label">Confidence</div>
+              <div class="score-value ${scoreClass(cs.confidence)}">${cs.confidence ?? '—'}</div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+      if (meets === true) {
+        html += `<div class="score-verdict pass">
+          <h3>Threshold met</h3>
+          <p>Both 7+ on both dimensions. The joint rebuild path is available.</p>
+        </div>`;
+      } else if (meets === false) {
+        html += `<div class="score-verdict fail">
+          <h3>Threshold not met</h3>
+          <p>The joint rebuild path is closed. Conversation moves to Exit B or C.</p>
+        </div>`;
+      }
+      return html;
+    }
+
+    return `
+      <p style="margin: 16px 0 24px;">Enter two private numbers. Lock when ready. The coach will trigger the simultaneous reveal once both founders have locked.</p>
+      <div class="input-block">
+        <h4>Two questions, two scores (1–10)</h4>
+        <div class="help">Knowing everything you've heard and said in segments 1–6: how much energy do you have to rebuild with this person? How confident are you that the rebuild would actually succeed?</div>
+        <div class="score-input-grid">
+          <div class="score-input-block">
+            <div class="score-label">Energy to rebuild</div>
+            <input type="number" min="1" max="10" id="score-energy" ${locked ? 'readonly' : ''} value="${myData.scores.energy ?? ''}" placeholder="—">
+          </div>
+          <div class="score-input-block">
+            <div class="score-label">Confidence in success</div>
+            <input type="number" min="1" max="10" id="score-confidence" ${locked ? 'readonly' : ''} value="${myData.scores.confidence ?? ''}" placeholder="—">
+          </div>
+        </div>
+        <div class="save-indicator"></div>
+        <div style="margin-top: 24px; text-align: center;">
+          ${locked
+            ? `<button class="btn btn-ghost" onclick="unlockField('${me}', 'scores')">Unlock to edit</button>`
+            : `<button class="btn" onclick="lockField('${me}', 'scores')" ${(myData.scores.energy === null || myData.scores.confidence === null) ? 'disabled' : ''}>Lock my scores</button>`
+          }
+        </div>
+      </div>
+      <div class="note">
+        <span class="status-dot ${data.session[other].scoresLocked ? 'ready' : 'pending'}"></span>
+        ${FOUNDERS[other].name} ${data.session[other].scoresLocked ? 'has locked their scores' : 'is still entering scores'}.
+      </div>
+    `;
+  }
+
+  function renderFounderSeg8() {
+    const me = role;
+    const exit = data.session.exit;
+    const meets = scoresMeetThreshold();
+    const exitAAvailable = meets === true;
+
+    if (!exit.type) {
+      return `
+        <div class="waiting-card">
+          <h3>Waiting for the coach to load the exit</h3>
+          <p>Your coach is selecting the agreed exit path. Listen for instructions.</p>
+          <div class="pulse"></div>
+        </div>
+      `;
+    }
+
+    const exitLabels = { A: 'Rebuild together', B: 'Do not rebuild together', C: 'Decide later' };
+    const fieldDefs = {
+      A: [
+        { key: 'entity_name', label: 'Working title of the new entity' },
+        { key: 'decision_1', label: 'Top operational decision #1 (next 14 days)' },
+        { key: 'decision_2', label: 'Top operational decision #2 (next 14 days)' },
+        { key: 'next_session', label: 'Date of next session' }
+      ],
+      B: [
+        { key: 'winddown_date', label: 'Wind-down formal completion date' },
+        { key: 'ip_principles', label: 'Principles for dividing the four IP assets' },
+        { key: 'brett_chapter', label: "Brett's next chapter (working title)" },
+        { key: 'cailie_chapter', label: "Cailie's next chapter (working title)" }
+      ],
+      C: [
+        { key: 'missing_info', label: 'Single piece of missing information' },
+        { key: 'responsible', label: 'Who is responsible for getting it' },
+        { key: 'deadline', label: 'Calendar date the answer is due (max 14 days)' }
+      ]
+    };
+
+    let html = `<div class="exit-detail-panel">
+      <span class="eyebrow">Exit ${exit.type}</span>
+      <h3>${exitLabels[exit.type]}</h3>
+      <p style="margin-bottom: 24px;">Your coach is filling in the fields. Review and sign when ready.</p>
+    `;
+
+    fieldDefs[exit.type].forEach(f => {
+      const val = exit.fields[f.key] || '';
+      html += `<div class="question">
+        <div class="question-label"><span>${escapeHtml(f.label)}</span></div>
+        <div class="reveal-card" style="padding: 12px 14px; margin: 0;">
+          <div class="answer ${val ? '' : 'empty'}">${val ? escapeHtml(val) : '(awaiting coach)'}</div>
+        </div>
+      </div>`;
+    });
+
+    html += `<div class="signature-row">
+      <div>
+        <div class="question-label" style="margin-bottom: 8px;"><span>Brett — sign by typing your full name</span></div>
+        <input type="text" id="sign-brett-founder" ${me !== 'brett' ? 'readonly' : ''} value="${escapeHtml(exit.signedBrett || '')}" placeholder="Brett Davey">
+      </div>
+      <div>
+        <div class="question-label" style="margin-bottom: 8px;"><span>Cailie — sign by typing your full name</span></div>
+        <input type="text" id="sign-cailie-founder" ${me !== 'cailie' ? 'readonly' : ''} value="${escapeHtml(exit.signedCailie || '')}" placeholder="Cailie Dimmock">
+      </div>
+    </div>`;
+    html += `</div>`;
+
+    if (exit.signedBrett && exit.signedCailie) {
+      html += `<div class="panel" style="margin-top: 24px; border-color: var(--ok);">
+        <p style="color: var(--ok);"><strong>Both founders have signed.</strong> Decision recorded at ${formatDate(exit.signedAt)}.</p>
+      </div>`;
+    }
+
+    return html;
+  }
+
+  /* ========================================================================
+     MAIN RENDER
+     ======================================================================== */
+
+  function captureFocus() {
+    const el = document.activeElement;
+    if (!el || !el.id) return null;
+    const tag = el.tagName;
+    if (tag !== 'TEXTAREA' && tag !== 'INPUT') return null;
+    return {
+      id: el.id,
+      value: el.value,
+      start: el.selectionStart,
+      end: el.selectionEnd
+    };
+  }
+
+  function restoreFocus(snap) {
+    if (!snap) return;
+    const el = document.getElementById(snap.id);
+    if (!el) return;
+    // If the new render produced an empty value but the user had typed something,
+    // restore the typed value. This is belt-and-braces — local data should already
+    // match because we sync on every keystroke — but if anything slipped through,
+    // this preserves the user's work.
+    if (snap.value && el.value !== snap.value) {
+      el.value = snap.value;
+    }
+    try {
+      el.focus();
+      if (snap.start !== null && snap.end !== null) {
+        el.setSelectionRange(snap.start, snap.end);
+      }
+    } catch (e) { /* some input types don't support selection */ }
+  }
+
+  function render() {
+    const focusSnap = captureFocus();
+    const app = document.getElementById('app');
+    if (!role) {
+      app.innerHTML = renderEntry();
+      restoreFocus(focusSnap);
+      return;
+    }
+    if (role === 'coach') {
+      app.innerHTML = renderCoachDashboard();
+      attachCoachListeners();
+      // restart timer loop if needed
+      if (data.session.timer && data.session.timer.segment === data.session.currentSegment && !data.session.timer.paused && data.session.timer.startedAt) {
+        runTimerLoop();
+      } else {
+        updateTimerDisplay();
+      }
+      restoreFocus(focusSnap);
+      return;
+    }
+    // founder
+    if (view === 'menu') app.innerHTML = renderFounderMenu();
+    else if (view === 'prework') {
+      app.innerHTML = renderPrework();
+      attachPreworkListeners();
+    }
+    else if (view === 'prework-submitted') app.innerHTML = renderPreworkSubmitted();
+    else if (view === 'session') {
+      app.innerHTML = renderFounderSession();
+      attachFounderSessionListeners();
+    }
+    restoreFocus(focusSnap);
+  }
+
+  /* ========================================================================
+     LISTENERS
+     ======================================================================== */
+
+  function attachPreworkListeners() {
+    const me = role;
+    PREWORK_SECTIONS.forEach(section => {
+      section.questions.forEach(q => {
+        const el = document.getElementById(`pw-${me}-q${q.num}`);
+        if (el && !el.readOnly) {
+          setupAutosave(el, ['prework', me, 'answers', 'q' + q.num]);
+        }
+      });
+    });
+  }
+
+  function attachCoachListeners() {
+    if (data.session.exit.type) {
+      const fieldDefs = {
+        A: ['entity_name', 'decision_1', 'decision_2', 'next_session'],
+        B: ['winddown_date', 'ip_principles', 'brett_chapter', 'cailie_chapter'],
+        C: ['missing_info', 'responsible', 'deadline']
+      };
+      (fieldDefs[data.session.exit.type] || []).forEach(k => {
+        const el = document.getElementById(`exit-${k}`);
+        if (el) setupAutosave(el, ['session', 'exit', 'fields', k]);
+      });
+      const sb = document.getElementById('sign-brett');
+      if (sb) sb.addEventListener('change', e => signExit('brett', e.target.value));
+      const sc = document.getElementById('sign-cailie');
+      if (sc) sc.addEventListener('change', e => signExit('cailie', e.target.value));
+    }
+  }
+
+  function attachFounderSessionListeners() {
+    const me = role;
+    const seg = data.session.currentSegment;
+
+    if (seg === 4) {
+      const el = document.getElementById('famous-for-input');
+      if (el && !el.readOnly) setupAutosave(el, ['session', me, 'famousFor']);
+    }
+    if (seg === 5) {
+      NONNEG_DIMS.forEach(d => {
+        const el = document.getElementById(`nonneg-${d.key}`);
+        if (el && !el.readOnly) setupAutosave(el, ['session', me, 'nonneg', d.key]);
+      });
+    }
+    if (seg === 6) {
+      IP_ASSETS.forEach(a => {
+        ['value', 'contribution', 'intent'].forEach(field => {
+          const el = document.getElementById(`ip-${a.key}-${field}`);
+          if (el && !el.readOnly) setupAutosave(el, ['session', me, 'ip', a.key, field]);
+        });
+      });
+    }
+    if (seg === 7) {
+      ['energy', 'confidence'].forEach(field => {
+        const el = document.getElementById(`score-${field}`);
+        if (el && !el.readOnly) {
+          el.addEventListener('input', () => {
+            const v = el.value === '' ? null : Math.max(1, Math.min(10, parseInt(el.value, 10) || 0));
+            data.session[me].scores[field] = v;
+            const id = `score-${field}`;
+            if (saveTimers[id]) clearTimeout(saveTimers[id]);
+            saveTimers[id] = setTimeout(() => saveSessionFounder(me), 500);
+          });
+        }
+      });
+    }
+    if (seg === 8) {
+      const sb = document.getElementById('sign-brett-founder');
+      if (sb && !sb.readOnly) sb.addEventListener('change', e => signExit('brett', e.target.value));
+      const sc = document.getElementById('sign-cailie-founder');
+      if (sc && !sc.readOnly) sc.addEventListener('change', e => signExit('cailie', e.target.value));
+    }
+  }
+
+  /* ========================================================================
+     BOOT
+     ======================================================================== */
+
+  // expose to global scope so onclick="..." attributes work
+  window.setRole = setRole;
+  window.setView = setView;
+  window.logout = logout;
+  window.advanceSegment = advanceSegment;
+  window.previousSegment = previousSegment;
+  window.jumpToSegment = jumpToSegment;
+  window.toggleReveal = toggleReveal;
+  window.triggerCountdown = triggerCountdown;
+  window.lockField = lockField;
+  window.unlockField = unlockField;
+  window.submitPrework = submitPrework;
+  window.unsubmitPrework = unsubmitPrework;
+  window.setExitType = setExitType;
+  window.signExit = signExit;
+  window.startTimer = startTimer;
+  window.pauseTimer = pauseTimer;
+  window.resetTimer = resetTimer;
+  window.downloadSummary = downloadSummary;
+  window.resetAll = resetAll;
+  window.toggleBackendPanel = toggleBackendPanel;
+  window.saveBackendUrl = saveBackendUrl;
+  window.clearBackendUrl = clearBackendUrl;
+  window.copyShareUrl = copyShareUrl;
+
+  (async function init() {
+    data = await loadData();
+    render();
+    startPolling();
+  })();
+</script>
